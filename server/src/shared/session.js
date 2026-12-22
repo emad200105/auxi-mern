@@ -31,8 +31,9 @@ export function sessionMiddleware({ config, mongoClient }) {
     // Visitors who never log in get no session and no cookie.
     saveUninitialized: false,
     resave: false,
-    // Each visit starts the 30 days again.
-    rolling: true,
+    // An answer must not carry the cookie by itself: a slow request can outlive its
+    // session, and would then replace the cookie of a newer login. See renewLogin.
+    rolling: false,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
@@ -46,14 +47,36 @@ export function sessionMiddleware({ config, mongoClient }) {
 export async function logIn(req, userId) {
   // A new session id, so an id planted before login is worthless.
   await promisify(req.session.regenerate).call(req.session);
+  // The only thing ever written to a session. Changing one later could bring it back
+  // after it was ended, because saving also creates what is missing.
   req.session.userId = String(userId);
 }
 
-export async function logOut(req, res) {
-  // A browser only drops the cookie if these match the ones it was set with.
+// The browser only replaces or drops the cookie if these match the ones it was set with.
+function cookieOptions(req) {
   const { path, httpOnly, sameSite, secure } = req.session.cookie;
+  return { path, httpOnly, sameSite, secure };
+}
+
+// Starts the 30 days of the browser's cookie again. (Every request already does so for
+// the session in the database.) Call it right before answering.
+export async function renewLogin(req, res) {
+  // The session may have ended while this request was running.
+  const stored = await promisify(req.sessionStore.get).call(req.sessionStore, req.sessionID);
+  if (!stored) return;
+  // Express signs the cookie with this, in the same way as express-session.
+  req.secret = req.app.locals.config.sessionSecret;
+  res.cookie(cookieName, req.sessionID, {
+    ...cookieOptions(req),
+    maxAge: thirtyDays,
+    signed: true,
+  });
+}
+
+export async function logOut(req, res) {
+  const options = cookieOptions(req);
   await promisify(req.session.destroy).call(req.session);
-  res.clearCookie(cookieName, { path, httpOnly, sameSite, secure });
+  res.clearCookie(cookieName, options);
 }
 
 // Logs the user out everywhere.

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { accountAndAddressLimits, attemptLimit } from '../../shared/limits.js';
 import { readPicture } from '../../shared/pictures.js';
 import { requireUser } from '../../shared/requireUser.js';
-import { endSessions, logIn, logOut } from '../../shared/session.js';
+import { endSessions, logIn, logOut, renewLogin } from '../../shared/session.js';
 import { validateBody } from '../../shared/validate.js';
 import {
   deleteAccountSchema,
@@ -69,7 +69,9 @@ export function accountRoutes() {
     res.status(204).end();
   });
 
-  router.get('/', requireUser, (req, res) => {
+  // The website asks this each time it is opened or shown again.
+  router.get('/', requireUser, async (req, res) => {
+    await renewLogin(req, res);
     res.json({ account: toOwnAccount(req.user) });
   });
 

@@ -5,7 +5,7 @@ import { Panel } from '../../components/Panel.jsx';
 import { PasswordField } from '../../components/PasswordField.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
-import { checkAccount } from './accountCache.js';
+import { recheckAccount } from './accountCache.js';
 import { HiddenUsername } from './HiddenUsername.jsx';
 
 const empty = { currentPassword: '', newPassword: '' };
@@ -18,9 +18,11 @@ function PasswordForm({ email }) {
       await api('/account/password', { method: 'PUT', body: values, changesLogin: true });
       // The server renewed the login, so a check sent just before may wrongly say
       // that nobody is logged in.
-      checkAccount(queryClient);
+      recheckAccount(queryClient);
       return {
         values: empty,
+        // The password did change, whatever was typed meanwhile.
+        always: true,
         done: 'Password changed. Your other devices have been logged out.',
       };
     },

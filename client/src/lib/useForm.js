@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 
 // What every form that saves to the server has in common. `send(values)` does the
 // request. It may return { done, values }: a text that says it worked, and the values
-// the form should show from then on.
+// the form should show from then on. Both are skipped if the person kept typing, unless
+// it also returns { always: true }.
 export function useForm({ initialValues, send }) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
@@ -28,9 +29,9 @@ export function useForm({ initialValues, send }) {
     setErrors({});
     editedWhileBusy.current = false;
     try {
-      const { done, values: nextValues } = (await mutateAsync(values)) ?? {};
+      const { done, values: nextValues, always } = (await mutateAsync(values)) ?? {};
       // What was typed meanwhile is not saved, so it stays and is not called saved.
-      if (!editedWhileBusy.current) {
+      if (always || !editedWhileBusy.current) {
         if (nextValues) setValues(nextValues);
         setResult({ done });
       }

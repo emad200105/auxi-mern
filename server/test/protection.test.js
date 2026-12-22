@@ -208,13 +208,15 @@ describe('sessions', () => {
     expect(await sessions.countDocuments()).toBe(0);
   });
 
-  test('using the site renews the cookie', async () => {
+  test('only asking for the account renews the cookie', async () => {
     const cookie = await logInCookie();
 
-    const res = await request(app).get('/api/test/read').set('Cookie', cookie);
+    const other = await request(app).get('/api/test/read').set('Cookie', cookie);
+    const account = await request(app).get('/api/account').set('Cookie', cookie);
 
-    expect(cookieOf(res)).toBe(cookie);
-    expect(res.headers['set-cookie'][0]).toMatch(/Expires=/);
+    expect(other.headers['set-cookie']).toBeUndefined();
+    expect(cookieOf(account)).toBe(cookie);
+    expect(account.headers['set-cookie'][0]).toMatch(/Expires=/);
   });
 
   test('the health check does not load the session', async () => {

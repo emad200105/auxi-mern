@@ -10,6 +10,7 @@ import {
   reply,
   sam,
 } from '../../../test/fakeServer.js';
+import { ApiError } from '../../lib/api.js';
 import { renderApp } from '../../../test/renderApp.jsx';
 
 const unreachable = 'Could not reach Auxi. Check your connection and try again.';
@@ -469,6 +470,57 @@ describe('Answers that arrive late', () => {
     expect(queryClient.getQueryData(['notes'])).toEqual(["Ann's"]);
   });
 
+  test('a late 401 from before a password change does not end the login', async () => {
+    const late = lateAnswer();
+    const { requests } = await openSettings({
+      'PATCH /api/account': late.answer,
+      'PUT /api/account/password': reply(204),
+    });
+    await saveName('Sammy');
+    await userEvent.type(screen.getByLabelText('New password'), 'even longer');
+    await userEvent.click(button('Change password'));
+    await expectStatus('Password changed.');
+    const before = requests.length;
+
+    await late.arrive(notLoggedIn);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That did not work. Please try again.');
+    expect(requests.slice(before).map(({ path }) => path)).toEqual(['/api/account']);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Sammy');
+  });
+
+  test('many 401s at once lead to one account check', async () => {
+    const check = lateAnswer();
+    const { answers, requests, queryClient } = await openSettings();
+    answers['GET /api/account'] = check.answer;
+    const refused = async () => {
+      throw new ApiError({ status: 401, code: 'not_logged_in', message: 'Please log in' });
+    };
+    await act(() =>
+      Promise.all(
+        ['notes', 'tasks', 'decks'].map((name) =>
+          queryClient.prefetchQuery({ queryKey: [name], queryFn: refused }),
+        ),
+      ),
+    );
+    expect(requests).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+
+    await check.arrive(notLoggedIn);
+    await heading('Log in');
+    await expectStatus(loggedOut);
+    expect(requests).toHaveLength(2);
+  });
+
+  test('a 401 followed by an unreachable server does not log out', async () => {
+    const { answers, requests } = await openSettings({ 'PATCH /api/account': notLoggedIn });
+    answers['GET /api/account'] = offline;
+    await saveName('Sammy');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That did not work. Please try again.');
+    expect(requests).toHaveLength(3);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  });
+
   test("an answer for someone else's account clears the previous person's data", async () => {
     const { queryClient } = await openSettings({ 'PUT /api/account/picture': annLoggedIn });
     queryClient.setQueryData(['notes'], ["Sam's"]);
@@ -579,6 +631,18 @@ describe('Password', () => {
       currentPassword: 'long enough',
       newPassword: 'even longer',
     });
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByLabelText('New password')).toHaveValue('');
+  });
+
+  test('is confirmed even if the person kept typing', async () => {
+    const change = lateAnswer();
+    await openSettings({ 'PUT /api/account/password': change.answer });
+    await userEvent.type(screen.getByLabelText('Current password'), 'long enough');
+    await userEvent.type(screen.getByLabelText('New password'), 'even longer{Enter}');
+    await userEvent.type(screen.getByLabelText('New password'), 'x');
+    await change.arrive(reply(204));
+    await expectStatus('Password changed.');
     expect(screen.getByLabelText('Current password')).toHaveValue('');
     expect(screen.getByLabelText('New password')).toHaveValue('');
   });

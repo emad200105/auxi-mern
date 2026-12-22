@@ -48,19 +48,18 @@ export async function leaveAccount(queryClient, leaving, notice) {
   const { account } = queryClient.getQueryData(accountKey);
   // The answer came so late that someone else has logged in. Only the server knows
   // which of the two the browser is left with.
-  if (account && account.id !== leaving.id) return checkAccount(queryClient);
+  if (account && account.id !== leaving.id) return recheckAccount(queryClient);
   await store(queryClient, () => ({ account: null, onPurpose: true, notice }));
 }
 
-// After the server said that nobody is logged in.
-export function endSession(queryClient) {
-  return store(queryClient, (current) =>
-    current?.account ? { account: null, notice: loggedOutNotice } : (current ?? { account: null }),
-  );
+// Asks the server again who is logged in. Several calls at once ask only once.
+export function checkAccount(queryClient) {
+  return queryClient.invalidateQueries({ queryKey: accountKey }, { cancelRefetch: false });
 }
 
-// Asks the server again who is logged in.
-export function checkAccount(queryClient) {
+// The same after the login itself changed: a check that is already running was sent
+// with the old login, so a new one takes its place.
+export function recheckAccount(queryClient) {
   return queryClient.invalidateQueries({ queryKey: accountKey });
 }
 
