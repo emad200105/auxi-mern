@@ -3,7 +3,12 @@ import { attemptLimit } from '../../shared/limits.js';
 import { requireUser } from '../../shared/requireUser.js';
 import { logIn, logOut } from '../../shared/session.js';
 import { validateBody } from '../../shared/validate.js';
-import { loginSchema, normalizeEmail, registerSchema } from './accounts.schemas.js';
+import {
+  loginSchema,
+  maxEmailLength,
+  normalizeEmail,
+  registerSchema,
+} from './accounts.schemas.js';
 import { checkLogin, register, toOwnAccount } from './accounts.service.js';
 
 const minute = 60 * 1000;
@@ -11,7 +16,8 @@ const minute = 60 * 1000;
 // Runs before the body is checked, so the email may be missing or not text.
 function emailKey(req) {
   const email = req.body?.email;
-  return typeof email === 'string' ? normalizeEmail(email) : '';
+  // Cut short, so a huge value is not kept in memory.
+  return typeof email === 'string' ? normalizeEmail(email).slice(0, maxEmailLength) : '';
 }
 
 // A function, so that each app counts its own attempts.

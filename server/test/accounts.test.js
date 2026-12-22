@@ -93,6 +93,11 @@ describe('registering', () => {
     ['displayName', { displayName: 'Sa\u200Bm' }],
     ['displayName', { displayName: 'Sam\u202E' }],
     ['displayName', { displayName: '\uFEFFSam' }],
+    ['displayName', { displayName: 'Sam\uD800' }],
+    ['displayName', { displayName: '\u3164\u3164\u3164' }],
+    ['displayName', { displayName: '\u2800 \u115F' }],
+    // Four characters as typed, two once each accent is joined to its letter.
+    ['displayName', { displayName: 'a\u0301e\u0301' }],
     ['password', { password: '1234567' }],
     ['password', { password: 'a'.repeat(129) }],
   ])('rejects a bad %s: %j', async (field, details) => {
@@ -103,6 +108,15 @@ describe('registering', () => {
     // A sentence a person can act on, not the checking library's own wording.
     expect(res.body.error.fields[field]).toMatch(/^[A-Z][^:]*\.$/);
     expect(await User.countDocuments()).toBe(0);
+  });
+
+  test('counts and compares names with accents the same however they were typed', async () => {
+    const res = await register({ displayName: 'e\u0301'.repeat(24) });
+    const again = await register({ email: 'other@example.com', displayName: '\u00C9'.repeat(24) });
+
+    expect(res.body.account.displayName).toBe('\u00E9'.repeat(24));
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('name_taken');
   });
 
   test('says what to do about a short password', async () => {
@@ -191,7 +205,16 @@ describe('registering', () => {
     await User.create({ displayName: 'Ann', displayNameKey: 'ann' });
     await User.create({ displayName: 'Bob', displayNameKey: 'bob' });
 
-    expect(await User.countDocuments()).toBe(2);
+    const stored = await User.find().lean();
+    expect(stored).toHaveLength(2);
+    for (const user of stored) expect(user).not.toHaveProperty('email');
+  });
+
+  // The unique index skips a missing email, but would count two nulls as the same.
+  test('an email cannot be stored as null', async () => {
+    const nobody = { email: null, displayName: 'Ann', displayNameKey: 'ann' };
+
+    await expect(User.create(nobody)).rejects.toThrow('email');
   });
 
   test('while logged in, switches to the new account', async () => {
@@ -239,6 +262,36 @@ describe('logging in', () => {
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('wrong_login');
   });
+
+  test('finds the account through the email index, not by reading every account', async () => {
+    await register();
+
+    const explained = await User.findOne({ email: sam.email }).select('+passwordHash').explain();
+    const plan = JSON.stringify(explained.queryPlanner.winningPlan);
+
+    expect(plan).toContain('IXSCAN');
+    expect(plan).toContain('email_1');
+    expect(plan).not.toContain('COLLSCAN');
+  });
+
+  test('refuses an email longer than any account can have', async () => {
+    const res = await logIn(`${'a'.repeat(250)}@b.co`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields.email).toBe('Use at most 254 characters.');
+  });
+
+  test.each(['/api/account/login', '/api/account/register'])(
+    '%s refuses a password that is not text',
+    async (url) => {
+      await register();
+
+      const res = await post(url, { ...sam, password: { $ne: null } });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.fields.password).toBe('Enter your password.');
+    },
+  );
 
   test('asks for what is missing', async () => {
     const res = await post('/api/account/login', {});
@@ -316,6 +369,15 @@ describe('attempt limits', () => {
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('too_many_attempts');
     expect((await logIn('other@example.com', sam.password, limited)).status).toBe(401);
+  });
+
+  test('very long emails are counted by their first 254 characters only', async () => {
+    const start = 'a'.repeat(254);
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      expect((await logIn(`${start}${attempt}`, sam.password, limited)).status).toBe(400);
+    }
+
+    expect((await logIn(`${start}other`, sam.password, limited)).status).toBe(429);
   });
 
   test('the 51st login from one address is stopped, whatever the email', async () => {

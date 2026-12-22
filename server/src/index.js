@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { findUser } from './features/accounts/accounts.service.js';
 import { loadConfig } from './shared/config.js';
+import { createIndexes } from './shared/createIndexes.js';
 
 // Not `node --env-file`: with --watch, Node 22 crashes when the file is missing.
 const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
@@ -11,8 +12,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const config = loadConfig(process.env);
 await mongoose.connect(config.mongoUrl);
-// Waits for the unique indexes, so they hold from the first request.
-await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+await createIndexes();
 const app = createApp({ config, mongoClient: mongoose.connection.getClient(), findUser });
 
 const server = app.listen(config.port, (error) => {
