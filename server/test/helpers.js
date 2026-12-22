@@ -1,11 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
+import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { findUser as findAccount } from '../src/features/accounts/accounts.service.js';
 import { loadConfig } from '../src/shared/config.js';
 
 const mongoUrl = process.env.TEST_MONGO_URL || 'mongodb://127.0.0.1:27017';
 
-export async function startTestApp({ config: overrides, extraRoutes, findUser } = {}) {
+export async function startTestApp({
+  config: overrides,
+  extraRoutes,
+  findUser = findAccount,
+} = {}) {
   const config = {
     ...loadConfig({ NODE_ENV: 'test', MONGO_URL: mongoUrl, SESSION_SECRET: 'test-secret' }),
     // Only the tests about limits want them.
@@ -18,6 +24,8 @@ export async function startTestApp({ config: overrides, extraRoutes, findUser } 
   const url = new URL(config.mongoUrl);
   url.pathname = `auxi-test-${randomUUID().slice(0, 8)}`;
   await mongoose.connect(url.href);
+  // Waits for the unique indexes, so they hold from the first request.
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   const mongoClient = mongoose.connection.getClient();
   const app = createApp({ config, mongoClient, extraRoutes, findUser });
 
@@ -33,4 +41,18 @@ export async function startTestApp({ config: overrides, extraRoutes, findUser } 
   }
 
   return { app, config, mongoClient, close, clear };
+}
+
+// A new account, and an agent that is logged in to it and sends our Origin.
+export async function registeredAgent(app, overrides) {
+  const unique = randomUUID().slice(0, 8);
+  const details = {
+    email: `${unique}@example.com`,
+    displayName: `User ${unique}`,
+    password: 'password123',
+    ...overrides,
+  };
+  const agent = request.agent(app).set('Origin', app.locals.config.appOrigin);
+  const res = await agent.post('/api/account/register').send(details).expect(201);
+  return { agent, account: res.body.account, password: details.password };
 }

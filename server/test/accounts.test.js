@@ -1,0 +1,351 @@
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { createApp } from '../src/app.js';
+import { User } from '../src/features/accounts/user.model.js';
+import { findUser } from '../src/features/accounts/accounts.service.js';
+import { registeredAgent, startTestApp } from './helpers.js';
+
+const sam = {
+  email: 'sam@example.com',
+  displayName: 'Sam',
+  password: 'password123',
+  timeZone: 'Europe/London',
+};
+
+let server;
+let app;
+
+beforeAll(async () => {
+  server = await startTestApp();
+  app = server.app;
+});
+
+beforeEach(() => server.clear());
+
+afterAll(() => server.close());
+
+const post = (url, body, target = app) =>
+  request(target).post(url).set('Origin', server.config.appOrigin).send(body);
+const register = (details) => post('/api/account/register', { ...sam, ...details });
+const logIn = (email, password = sam.password, target) =>
+  post('/api/account/login', { email, password }, target);
+const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
+
+describe('registering', () => {
+  test('logs the person in and never returns the password', async () => {
+    const agent = request.agent(app).set('Origin', server.config.appOrigin);
+
+    const res = await agent.post('/api/account/register').send(sam);
+    const own = await agent.get('/api/account');
+
+    expect(res.status).toBe(201);
+    expect(own.status).toBe(200);
+    for (const reply of [res, own]) {
+      expect(JSON.stringify(reply.body)).not.toMatch(/password123|passwordHash|argon2/);
+    }
+    expect(res.body.account).toEqual({
+      id: expect.any(String),
+      email: 'sam@example.com',
+      displayName: 'Sam',
+      pictureUrl: null,
+      timeZone: 'Europe/London',
+      points: 0,
+      hasPassword: true,
+    });
+    expect(own.body).toEqual(res.body);
+  });
+
+  test('stores an Argon2id hash in the main space', async () => {
+    await register();
+
+    const stored = await User.findOne().select('+passwordHash').lean();
+
+    expect(stored.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(stored).toMatchObject({ space: 'main', displayNameKey: 'sam' });
+  });
+
+  test('the password hash is only loaded when asked for', async () => {
+    await register();
+
+    const stored = await User.findOne().lean();
+
+    expect(stored).not.toHaveProperty('passwordHash');
+  });
+
+  test('tidies the email and the display name', async () => {
+    const res = await register({ email: '  Sam@Example.COM ', displayName: '  Sam    Smith ' });
+
+    expect(res.body.account).toMatchObject({
+      email: 'sam@example.com',
+      displayName: 'Sam Smith',
+    });
+  });
+
+  test.each([
+    ['email', { email: 'nope' }],
+    ['email', { email: `${'a'.repeat(64)}@${'abcdefghi.'.repeat(19)}com` }],
+    ['email', { email: 5 }],
+    ['displayName', { displayName: 'ab' }],
+    ['displayName', { displayName: '  a   ' }],
+    ['displayName', { displayName: 'a'.repeat(25) }],
+    ['displayName', { displayName: 'Sam\u0007' }],
+    ['displayName', { displayName: 'Sam\nSmith' }],
+    ['displayName', { displayName: 'Sa\u200Bm' }],
+    ['displayName', { displayName: 'Sam\u202E' }],
+    ['displayName', { displayName: '\uFEFFSam' }],
+    ['password', { password: '1234567' }],
+    ['password', { password: 'a'.repeat(129) }],
+  ])('rejects a bad %s: %j', async (field, details) => {
+    const res = await register(details);
+
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.error.fields)).toEqual([field]);
+    // A sentence a person can act on, not the checking library's own wording.
+    expect(res.body.error.fields[field]).toMatch(/^[A-Z][^:]*\.$/);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  test('says what to do about a short password', async () => {
+    const res = await register({ password: '1234567' });
+
+    expect(res.body.error.fields.password).toBe('Use at least 8 characters.');
+  });
+
+  test('accepts values exactly at the limits, keeping spaces in the password', async () => {
+    const password = ' 123456 ';
+    const res = await register({ displayName: ` ${'a'.repeat(24)} `, password });
+
+    expect(res.status).toBe(201);
+    expect((await logIn(sam.email, password)).status).toBe(200);
+    expect((await logIn(sam.email, password.trim())).status).toBe(401);
+  });
+
+  test('ignores fields it did not ask for', async () => {
+    const res = await register({
+      points: 1000,
+      space: 'demo',
+      googleId: 'someone',
+      displayNameKey: 'other',
+      passwordHash: 'chosen',
+      picture: { url: 'https://evil.example/x.png' },
+    });
+
+    const stored = await User.findOne().select('+passwordHash').lean();
+    expect(res.body.account).toMatchObject({ points: 0, pictureUrl: null });
+    expect(stored).toMatchObject({ points: 0, space: 'main', displayNameKey: 'sam' });
+    expect(stored.googleId).toBeUndefined();
+    expect(stored.picture?.url).toBeUndefined();
+    expect(stored.passwordHash).toMatch(/^\$argon2id\$/);
+  });
+
+  test.each([
+    ['Mars/Base', 'UTC'],
+    [undefined, 'UTC'],
+    [7, 'UTC'],
+    ['Asia/Dhaka', 'Asia/Dhaka'],
+  ])('time zone %j is saved as %s', async (timeZone, saved) => {
+    const res = await register({ timeZone });
+
+    expect(res.status).toBe(201);
+    expect(res.body.account.timeZone).toBe(saved);
+  });
+
+  test('refuses an email that is taken, ignoring capitals', async () => {
+    await register();
+
+    const res = await register({ email: 'SAM@example.com', displayName: 'Other' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({
+      code: 'email_taken',
+      message: 'That email is already registered.',
+      fields: { email: 'That email is already registered.' },
+    });
+  });
+
+  test('refuses a display name that is taken, ignoring capitals', async () => {
+    await register();
+
+    const res = await register({ email: 'other@example.com', displayName: 'sAM' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({
+      code: 'name_taken',
+      message: 'That display name is taken.',
+      fields: { displayName: 'That display name is taken.' },
+    });
+  });
+
+  test.each([
+    ['the same details', {}, {}],
+    ['the same email', { displayName: 'First' }, { displayName: 'Second' }],
+    ['the same name', { email: 'a@example.com' }, { email: 'b@example.com' }],
+  ])('two registrations at the same moment with %s: one wins', async (_, first, second) => {
+    const results = await Promise.all([register(first), register(second)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await User.countDocuments()).toBe(1);
+  });
+
+  test('several accounts may have no email', async () => {
+    await User.create({ displayName: 'Ann', displayNameKey: 'ann' });
+    await User.create({ displayName: 'Bob', displayNameKey: 'bob' });
+
+    expect(await User.countDocuments()).toBe(2);
+  });
+
+  test('while logged in, switches to the new account', async () => {
+    const { agent } = await registeredAgent(app);
+
+    await agent.post('/api/account/register').send(sam);
+    const res = await agent.get('/api/account');
+
+    expect(res.body.account.displayName).toBe('Sam');
+  });
+});
+
+describe('logging in', () => {
+  test('ignores capitals and spaces around the email', async () => {
+    await register();
+
+    const res = await logIn('  SAM@Example.com ');
+    const own = await request(app).get('/api/account').set('Cookie', cookieOf(res));
+
+    expect(res.status).toBe(200);
+    expect(res.body.account).toMatchObject({ displayName: 'Sam', hasPassword: true });
+    expect(own.body).toEqual(res.body);
+  });
+
+  test('wrong password and unknown email give the same answer', async () => {
+    await register();
+
+    const wrong = await logIn(sam.email, 'wrong-password');
+    const unknown = await logIn('nobody@example.com');
+
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(wrong.body.error).toEqual({
+      code: 'wrong_login',
+      message: 'Email or password is incorrect',
+    });
+    expect(unknown.body).toEqual(wrong.body);
+  });
+
+  test('an account without a password cannot be logged in to with one', async () => {
+    await User.create({ email: sam.email, displayName: 'Sam', displayNameKey: 'sam' });
+
+    const res = await logIn(sam.email);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('wrong_login');
+  });
+
+  test('asks for what is missing', async () => {
+    const res = await post('/api/account/login', {});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields).toEqual({
+      email: 'Enter your email address.',
+      password: 'Enter your password.',
+    });
+  });
+});
+
+describe('the own account', () => {
+  test('needs a login', async () => {
+    const res = await request(app).get('/api/account');
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('not_logged_in');
+  });
+
+  test('is never kept by the browser', async () => {
+    const replies = [
+      await register(),
+      await logIn(sam.email),
+      await request(app).get('/api/account'),
+    ];
+    replies.push(await request(app).get('/api/account').set('Cookie', cookieOf(replies[1])));
+
+    for (const reply of replies) {
+      expect(reply.headers['cache-control']).toBe('no-store');
+    }
+  });
+
+  test.each(['not-an-id', 'abcdefghijkl', '64b7f0000000000000000001', undefined])(
+    'looking up the id %j finds nobody, without an error',
+    async (id) => {
+      expect(await findUser(id)).toBeNull();
+    },
+  );
+});
+
+describe('logging out', () => {
+  test('makes the old cookie useless', async () => {
+    const cookie = cookieOf(await register());
+
+    const res = await post('/api/account/logout').set('Cookie', cookie);
+    const after = await request(app).get('/api/account').set('Cookie', cookie);
+
+    expect(res.status).toBe(204);
+    expect(after.status).toBe(401);
+  });
+
+  test('is fine when already logged out', async () => {
+    expect((await post('/api/account/logout')).status).toBe(204);
+  });
+});
+
+describe('attempt limits', () => {
+  let limited;
+
+  // A new app each time, so one test's attempts are not counted in the next.
+  beforeEach(() => {
+    const config = { ...server.config, attemptLimits: true };
+    limited = createApp({ config, mongoClient: server.mongoClient, findUser });
+  });
+
+  test('the 11th login for one email is stopped, however it is typed', async () => {
+    await register();
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      expect((await logIn(sam.email, 'wrong-password', limited)).status).toBe(401);
+    }
+
+    const res = await logIn('  SAM@Example.com ', sam.password, limited);
+
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('too_many_attempts');
+    expect((await logIn('other@example.com', sam.password, limited)).status).toBe(401);
+  });
+
+  test('the 51st login from one address is stopped, whatever the email', async () => {
+    for (let attempt = 1; attempt <= 50; attempt++) {
+      const res = await logIn(`person${attempt}@example.com`, sam.password, limited);
+      expect(res.status).toBe(401);
+    }
+
+    const res = await logIn('one-more@example.com', sam.password, limited);
+
+    expect(res.status).toBe(429);
+  });
+
+  test.each([undefined, 5, null, ['a@example.com'], { toString: 1 }])(
+    'a login with the email %j is refused politely',
+    async (email) => {
+      const res = await logIn(email, sam.password, limited);
+
+      expect(res.status).toBe(400);
+    },
+  );
+
+  test('the 11th registration from one address is stopped', async () => {
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      expect((await post('/api/account/register', {}, limited)).status).toBe(400);
+    }
+
+    const res = await post('/api/account/register', sam, limited);
+
+    expect(res.status).toBe(429);
+    expect(await User.countDocuments()).toBe(0);
+  });
+});

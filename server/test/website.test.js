@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,7 +22,7 @@ beforeAll(async () => {
   await writeFile(path.join(clientDir, 'app.js'), 'console.log("app");');
 
   const url = new URL(mongoUrl);
-  url.pathname = 'auxi-test-website';
+  url.pathname = `auxi-test-website-${randomUUID().slice(0, 8)}`;
   connection = await mongoose.createConnection(url.href).asPromise();
   const mongoClient = connection.getClient();
   productionApp = createApp({ config: loadConfig(production), mongoClient, clientDir });

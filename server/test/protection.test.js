@@ -210,6 +210,16 @@ describe('sessions', () => {
     expect(res.headers['set-cookie']).toBeUndefined();
   });
 
+  test('the clearing cookie stays Secure when cookies are secure', async () => {
+    const overHttps = (url) =>
+      request(secureApp).post(url).set('Origin', secureOrigin).set('X-Forwarded-Proto', 'https');
+    const cookie = cookieOf(await overHttps('/api/test/log-in'));
+
+    const res = await overHttps('/api/test/log-out').set('Cookie', cookie);
+
+    expect(res.headers['set-cookie'][0]).toMatch(/^auxi\.sid=;.*Secure/i);
+  });
+
   test('logging out ends the session and clears the cookie', async () => {
     const cookie = await logInCookie();
 
