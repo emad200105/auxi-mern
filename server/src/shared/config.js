@@ -1,0 +1,49 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const rootDir = fileURLToPath(new URL('../../..', import.meta.url));
+const localHosts = ['localhost', '127.0.0.1'];
+
+function required(env, name) {
+  if (!env[name]) throw new Error(`${name} is required. See .env.example.`);
+  return env[name];
+}
+
+function readAppOrigin(env, isProduction) {
+  const value = env.APP_ORIGIN || (isProduction ? '' : 'http://localhost:5173');
+  const url = URL.parse(value);
+  if (!url || !['http:', 'https:'].includes(url.protocol)) {
+    throw new Error('APP_ORIGIN must be an address such as https://example.com');
+  }
+  return url;
+}
+
+export function loadConfig(env) {
+  const nodeEnv = env.NODE_ENV || 'development';
+  const isProduction = nodeEnv === 'production';
+  const appUrl = readAppOrigin(env, isProduction);
+  const isLocal = localHosts.includes(appUrl.hostname);
+  const secureCookies = appUrl.protocol === 'https:';
+  const attemptLimits = env.ATTEMPT_LIMITS !== 'off';
+
+  // Plain http would send the login cookie readable over the network.
+  if (isProduction && !secureCookies && !isLocal) {
+    throw new Error('APP_ORIGIN must start with https:// in production');
+  }
+  // Only the browser tests need this, so a real site can never run without limits.
+  if (!attemptLimits && !isLocal) {
+    throw new Error('ATTEMPT_LIMITS=off is only allowed on localhost');
+  }
+
+  return {
+    nodeEnv,
+    isProduction,
+    port: Number(env.PORT || 4000),
+    mongoUrl: required(env, 'MONGO_URL'),
+    sessionSecret: required(env, 'SESSION_SECRET'),
+    appOrigin: appUrl.origin,
+    secureCookies,
+    attemptLimits,
+    uploadDir: path.resolve(rootDir, env.UPLOAD_DIR || 'uploads'),
+  };
+}

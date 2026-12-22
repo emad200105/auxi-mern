@@ -36,3 +36,11 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Node ###
+node_modules/
+.env
+dist/
+uploads/
+test-results/
+playwright-report/
