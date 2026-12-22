@@ -115,6 +115,7 @@ describe('registering', () => {
     ['a Persian name', '\u0639\u0644\u06CC\u200C\u0631\u0636\u0627'],
     ['a family emoji', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'],
     ['an emoji with a variation selector', 'Sam \u2764\uFE0F\u200D\u{1F525}'],
+    ['a profession emoji with a skin tone', 'Sam \u{1F469}\u{1F3FD}\u200D\u{1F4BB}'],
   ])('allows joiners inside %s', async (_, name) => {
     const res = await register({ displayName: name });
 
@@ -130,6 +131,8 @@ describe('registering', () => {
     'Sam \u200DOne',
     'Sa\u200D\u200Dm',
     '\u200D\u200D\u200D',
+    '\uFE0F\u200DSam',
+    'Sam \uFE0F\u200DOne',
   ])('refuses a joiner that is not between visible characters: %j', async (name) => {
     const res = await register({ displayName: name });
 
@@ -420,6 +423,7 @@ describe('attempt limits', () => {
     expect((await logIn(`${start}other`, sam.password, limited)).status).toBe(429);
   });
 
+  // Fifty password checks, slow by design, can pass the usual 5 seconds on a busy machine.
   test('the 51st login from one address is stopped, whatever the email', async () => {
     for (let attempt = 1; attempt <= 50; attempt++) {
       const res = await logIn(`person${attempt}@example.com`, sam.password, limited);
@@ -429,7 +433,7 @@ describe('attempt limits', () => {
     const res = await logIn('one-more@example.com', sam.password, limited);
 
     expect(res.status).toBe(429);
-  });
+  }, 20_000);
 
   test.each([undefined, 5, null, ['a@example.com'], { toString: 1 }])(
     'a login with the email %j is refused politely',

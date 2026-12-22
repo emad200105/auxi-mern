@@ -25,9 +25,9 @@ const longPassword = 'Use at most 128 characters.';
 // names and emoji need them.
 const noHiddenCharacters = /^(?:[\u200C\u200D]|[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}])*$/u;
 // A joiner that does not have a visible character on both sides. A variation
-// selector before it belongs to the character it follows.
+// selector may come between the joiner and the character before it.
 const strayJoiner =
-  /(?<![^\s\p{Default_Ignorable_Code_Point}\u2800]|\p{Variation_Selector})[\u200C\u200D]|[\u200C\u200D](?![^\s\p{Default_Ignorable_Code_Point}\u2800])/u;
+  /(?<![^\s\p{Default_Ignorable_Code_Point}\u2800]\p{Variation_Selector}?)[\u200C\u200D]|[\u200C\u200D](?![^\s\p{Default_Ignorable_Code_Point}\u2800])/u;
 // At least one character that shows. Some, such as the Hangul filler and the empty
 // Braille pattern (U+2800), count as letters or symbols but look blank.
 const somethingVisible = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;

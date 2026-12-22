@@ -23,7 +23,14 @@ export function createPictureStore({ uploadDir }) {
       // Never the uploaded name, which the sender chooses.
       const key = `${randomUUID()}.webp`;
       await mkdir(uploadDir, { recursive: true });
-      await writeFile(path.join(uploadDir, key), buffer);
+      const file = path.join(uploadDir, key);
+      try {
+        await writeFile(file, buffer);
+      } catch (error) {
+        // What was written is no use. The first error is the one to report.
+        await rm(file, { force: true }).catch(console.error);
+        throw error;
+      }
       return { key, url: `/uploads/${key}` };
     },
 
@@ -52,8 +59,11 @@ async function toSafePicture(buffer) {
       .webp()
       .toBuffer();
   } catch (error) {
-    // Sharp throws on damaged files.
-    throw error instanceof AppError ? error : notAPicture();
+    if (error instanceof AppError) throw error;
+    // Usually a damaged or unknown file, but Sharp does not say, so keep a trace
+    // in case the trouble is ours.
+    console.warn(`Could not read a picture: ${error.message.replace(/\s*\n\s*/g, ' ')}`);
+    throw notAPicture();
   }
 }
 

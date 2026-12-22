@@ -21,7 +21,13 @@ beforeAll(async () => {
   uploadDir = server.config.uploadDir;
 });
 
-beforeEach(() => server.clear());
+let warn;
+
+beforeEach(async () => {
+  // Refused pictures are logged, which would clutter the output.
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  await server.clear();
+});
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -121,6 +127,17 @@ describe('uploading a picture', () => {
     expect(res.body.error.code).toBe('not_a_picture');
     expect(await filesNow()).toEqual(before);
     await expectOldPictureKept(agent, url);
+  });
+
+  test('logs one line saying why a picture could not be read', async () => {
+    const { agent } = await registeredAgent(app);
+
+    await upload(agent, Buffer.from('just some text')).expect(400);
+
+    expect(warn).toHaveBeenCalledOnce();
+    const line = warn.mock.calls[0].join(' ');
+    expect(line).toMatch(/unsupported image format/);
+    expect(line).not.toContain('\n');
   });
 
   test.each([
@@ -285,6 +302,19 @@ describe('the picture store', () => {
     await store.remove(key);
 
     await expect(store.remove(key)).resolves.toBeUndefined();
+  });
+
+  test('leaves no partly written file when writing fails', async () => {
+    const dir = path.join(uploadDir, 'partial');
+    const store = createPictureStore({ uploadDir: dir });
+    async function* failingHalfway() {
+      yield Buffer.from('half');
+      throw new Error('disk full');
+    }
+
+    await expect(store.save(failingHalfway())).rejects.toThrow('disk full');
+
+    expect(await readdir(dir)).toEqual([]);
   });
 
   test('never deletes anything outside its folder', async () => {

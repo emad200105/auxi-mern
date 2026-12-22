@@ -1,15 +1,17 @@
+import { MongoStore } from 'connect-mongo';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '../src/app.js';
 import { attemptLimit } from '../src/shared/limits.js';
 import { requireUser } from '../src/shared/requireUser.js';
-import { logIn, logOut } from '../src/shared/session.js';
+import { endSessions, logIn, logOut } from '../src/shared/session.js';
 import { validateBody } from '../src/shared/validate.js';
 import { startTestApp } from './helpers.js';
 
 const userId = '64b7f0000000000000000001';
 const users = new Map();
+const lateErrors = [];
 const findUser = async (id) => users.get(id);
 
 function extraRoutes(app) {
@@ -42,6 +44,17 @@ function extraRoutes(app) {
     res.json({});
   });
   app.get('/api/test/me', requireUser, (req, res) => res.json(req.user));
+
+  // The session is ended by another request while this one is still running.
+  app.get('/api/test/ended-meanwhile', async (req, res) => {
+    await endSessions(server.mongoClient, req.session.userId);
+    res.json({ ok: true });
+  });
+  // Sees what goes wrong after a reply has been sent.
+  app.use((error, req, res, next) => {
+    lateErrors.push(error);
+    next(error);
+  });
 }
 
 let server;
@@ -66,6 +79,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await server.clear();
   users.clear();
+  lateErrors.length = 0;
   users.set(userId, { displayName: 'Sam' });
 });
 
@@ -218,6 +232,33 @@ describe('sessions', () => {
     const res = await overHttps('/api/test/log-out').set('Cookie', cookie);
 
     expect(res.headers['set-cookie'][0]).toMatch(/^auxi\.sid=;.*Secure/i);
+  });
+
+  test('a session ended while a request was running is not an error', async () => {
+    const res = await request(app)
+      .get('/api/test/ended-meanwhile')
+      .set('Cookie', await logInCookie());
+    // The error would be passed on just after the reply.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(res.body).toEqual({ ok: true });
+    expect(lateErrors).toEqual([]);
+    expect(await sessions.countDocuments()).toBe(0);
+  });
+
+  test('other trouble with the session store is still reported', async () => {
+    const trouble = new Error('database trouble');
+    const touch = vi
+      .spyOn(MongoStore.prototype, 'touch')
+      .mockImplementation((sid, data, callback) => callback(trouble));
+    const { config, mongoClient } = server;
+    const broken = createApp({ config, mongoClient, extraRoutes, findUser });
+    const cookie = await logInCookie();
+
+    await request(broken).get('/api/test/read').set('Cookie', cookie);
+
+    await vi.waitFor(() => expect(lateErrors).toEqual([trouble]));
+    touch.mockRestore();
   });
 
   test('logging out ends the session and clears the cookie', async () => {

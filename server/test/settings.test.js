@@ -213,6 +213,32 @@ describe('changing the password', () => {
   });
 });
 
+describe('limits for one account', () => {
+  // As in production, where the address comes from the proxy's header.
+  const limitedApp = () => {
+    const config = { ...server.config, attemptLimits: true, isProduction: true };
+    return createApp({ config, mongoClient: server.mongoClient, findUser });
+  };
+
+  test.each([
+    ['password changes', 10, 'put', '/api/account/password'],
+    ['account deletions', 10, 'delete', '/api/account'],
+    ['picture uploads', 20, 'put', '/api/account/picture'],
+  ])('%s are counted across addresses', async (_, max, method, url) => {
+    const limited = limitedApp();
+    const { agent } = await registeredAgent(limited);
+    const { agent: someoneElse } = await registeredAgent(limited);
+    const attempt = (who, address) => who[method](url).set('X-Forwarded-For', address).send({});
+    for (let count = 1; count <= max; count++) {
+      await attempt(agent, '203.0.113.1').expect(400);
+    }
+
+    expect((await attempt(agent, '203.0.113.2')).status).toBe(429);
+    // The second address itself is not what stopped it.
+    expect((await attempt(someoneElse, '203.0.113.2')).status).toBe(400);
+  });
+});
+
 describe('settings need a login', () => {
   test.each([
     ['patch', '/api/account'],

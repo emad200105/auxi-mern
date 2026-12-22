@@ -6,6 +6,24 @@ const cookieName = 'auxi.sid';
 const collectionName = 'sessions';
 const thirtyDays = 30 * 24 * 60 * 60 * 1000;
 
+function createStore(mongoClient) {
+  const store = MongoStore.create({
+    client: mongoClient,
+    collectionName,
+    // Stored as objects, so a user's sessions can be found by userId.
+    stringify: false,
+  });
+  // Another request can end the session while this one is running. There is then
+  // nothing left to renew, but the store calls that an error.
+  const touch = store.touch.bind(store);
+  store.touch = (sid, data, callback) => {
+    touch(sid, data, (error) => {
+      callback(error?.message === 'Unable to find the session to touch' ? null : error);
+    });
+  };
+  return store;
+}
+
 export function sessionMiddleware({ config, mongoClient }) {
   return session({
     name: cookieName,
@@ -21,12 +39,7 @@ export function sessionMiddleware({ config, mongoClient }) {
       secure: config.secureCookies,
       maxAge: thirtyDays,
     },
-    store: MongoStore.create({
-      client: mongoClient,
-      collectionName,
-      // Stored as objects, so a user's sessions can be found by userId.
-      stringify: false,
-    }),
+    store: createStore(mongoClient),
   });
 }
 
