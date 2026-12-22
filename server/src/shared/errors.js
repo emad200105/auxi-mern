@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 export class AppError extends Error {
   constructor(status, code, message, fields) {
     super(message);
@@ -25,11 +27,20 @@ function fromExpress(error) {
   return null;
 }
 
+// The id comes from the address, so one that cannot be an id is a page that does not
+// exist. A wrong value for any other field would be our own mistake.
+function fromMongoose(error) {
+  if (error instanceof mongoose.Error.CastError && error.path === '_id') {
+    return new AppError(404, 'not_found', 'Not found');
+  }
+  return null;
+}
+
 // Express recognises an error handler by its four arguments.
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
 
-  let known = error instanceof AppError ? error : fromExpress(error);
+  let known = error instanceof AppError ? error : (fromExpress(error) ?? fromMongoose(error));
   if (!known) {
     console.error(error);
     known = new AppError(500, 'server_error', 'Something went wrong. Please try again.');

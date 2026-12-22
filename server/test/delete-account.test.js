@@ -1,5 +1,6 @@
 import { access, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import mongoose from 'mongoose';
 import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -135,9 +136,10 @@ describe('deleting your account', () => {
     const other = await loggedIn(account.email, password);
     await upload(agent);
     let latest;
-    // Cleanups run after the deleting request has read the account.
+    // Cleanups run after the deleting request has read the account, and once more
+    // when it is gone.
     cleanup('upload meanwhile', async () => {
-      latest = (await upload(other)).body.account.pictureUrl;
+      latest ??= (await upload(other)).body.account.pictureUrl;
     });
 
     await remove(agent, { displayName: account.displayName, password }).expect(204);
@@ -174,22 +176,70 @@ describe('deleting your account', () => {
     await logInAs(them.email, 'password123').expect(200);
   });
 
-  test('registered cleanups run one after another with the user id', async () => {
+  test('cleanups run in order with the user id, before and after the account goes', async () => {
     const calls = [];
     cleanup('first', async (userId) => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       calls.push(['first', String(userId), await User.countDocuments()]);
     });
-    cleanup('second', (userId) => calls.push(['second', String(userId)]));
+    cleanup('second', async (userId) => {
+      calls.push(['second', String(userId), await User.countDocuments()]);
+    });
     const { agent, account, password } = await registeredAgent(app);
 
     await remove(agent, { displayName: account.displayName, password }).expect(204);
 
-    // The account is still there while they run.
     expect(calls).toEqual([
       ['first', account.id, 1],
-      ['second', account.id],
+      ['second', account.id, 1],
+      ['first', account.id, 0],
+      ['second', account.id, 0],
     ]);
+  });
+
+  test('removes what a running request added after its cleanup', async () => {
+    const notes = server.mongoClient.db().collection('notes');
+    cleanup('notes', (userId) => notes.deleteMany({ userId }));
+    // Runs after the notes were removed, while the account is still there.
+    cleanup('a late note', async (userId) => {
+      if (await User.exists({ _id: userId })) await notes.insertOne({ userId });
+    });
+    const { agent, account, password } = await registeredAgent(app);
+
+    await remove(agent, { displayName: account.displayName, password }).expect(204);
+
+    expect(await notes.countDocuments()).toBe(0);
+  });
+
+  test('a cleanup that fails once the account is gone is only logged', async () => {
+    const trouble = new Error('cleanup trouble');
+    cleanup('failing', vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(trouble));
+    const next = vi.fn();
+    cleanup('next', next);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { agent, account, password } = await registeredAgent(app);
+
+    const res = await remove(agent, { displayName: account.displayName, password });
+
+    expect(res.status).toBe(204);
+    expect(res.headers['set-cookie'][0]).toMatch(/^auxi\.sid=;/);
+    expect(log.mock.calls).toEqual([[trouble]]);
+    expect(next).toHaveBeenCalledTimes(2);
+    expect(await User.countDocuments()).toBe(0);
+    expect(await sessions().countDocuments()).toBe(0);
+  });
+
+  test('still succeeds when the other sessions cannot be removed', async () => {
+    const { agent, account, password } = await registeredAgent(app);
+    const other = await loggedIn(account.email, password);
+    const trouble = new Error('database trouble');
+    vi.spyOn(mongoose.mongo.Collection.prototype, 'deleteMany').mockRejectedValueOnce(trouble);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await remove(agent, { displayName: account.displayName, password }).expect(204);
+
+    expect(log.mock.calls).toEqual([[trouble]]);
+    await other.get('/api/account').expect(401);
   });
 
   test('registering a name again replaces its cleanup', async () => {
@@ -202,7 +252,7 @@ describe('deleting your account', () => {
     await remove(agent, { displayName: account.displayName, password }).expect(204);
 
     expect(old).not.toHaveBeenCalled();
-    expect(replacement).toHaveBeenCalledOnce();
+    expect(replacement).toHaveBeenCalled();
   });
 
   test('if a cleanup fails the account stays, so it can be retried', async () => {
@@ -220,8 +270,8 @@ describe('deleting your account', () => {
     await access(file);
     await agent.get('/api/account').expect(200);
     await logInAs(account.email, password).expect(200);
+    expect(spy).toHaveBeenCalledOnce();
     await remove(agent, body).expect(204);
-    expect(spy).toHaveBeenCalledTimes(2);
     expect(await User.countDocuments()).toBe(0);
   });
 

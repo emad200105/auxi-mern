@@ -1,8 +1,9 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { User } from '../src/features/accounts/user.model.js';
 import { findUser } from '../src/features/accounts/accounts.service.js';
+import { requireUser } from '../src/shared/requireUser.js';
 import { registeredAgent, startTestApp } from './helpers.js';
 
 const sam = {
@@ -16,7 +17,12 @@ let server;
 let app;
 
 beforeAll(async () => {
-  server = await startTestApp();
+  server = await startTestApp({
+    // The mistake a new route could make: sending the user as it is.
+    extraRoutes: (target) => {
+      target.get('/api/test/careless', requireUser, (req, res) => res.json(req.user));
+    },
+  });
   app = server.app;
 });
 
@@ -72,6 +78,16 @@ describe('registering', () => {
     expect(stored).not.toHaveProperty('passwordHash');
   });
 
+  test('a route that sends the user as it is does not give the password hash away', async () => {
+    const { agent, account } = await registeredAgent(app);
+
+    const res = await agent.get('/api/test/careless').expect(200);
+
+    expect(res.body).toMatchObject({ _id: account.id, displayName: account.displayName });
+    expect(res.body).not.toHaveProperty('passwordHash');
+    expect(res.body).not.toHaveProperty('passwordVersion');
+  });
+
   test('tidies the email and the display name', async () => {
     const res = await register({ email: '  Sam@Example.COM ', displayName: '  Sam    Smith ' });
 
@@ -96,6 +112,7 @@ describe('registering', () => {
     ['displayName', { displayName: 'Sam\uD800' }],
     ['displayName', { displayName: '\u3164\u3164\u3164' }],
     ['displayName', { displayName: '\u2800 \u115F' }],
+    ['displayName', { displayName: '\u200D\u200C\u200D' }],
     // Four characters as typed, two once each accent is joined to its letter.
     ['displayName', { displayName: 'a\u0301e\u0301' }],
     ['password', { password: '1234567' }],
@@ -124,26 +141,10 @@ describe('registering', () => {
   });
 
   test.each([
-    '\u200DSam',
-    'Sam\u200C',
-    ' \u200CSam',
-    'Sam\u200D One',
-    'Sam \u200DOne',
-    'Sa\u200D\u200Dm',
-    '\u200D\u200D\u200D',
-    '\uFE0F\u200DSam',
-    'Sam \uFE0F\u200DOne',
-  ])('refuses a joiner that is not between visible characters: %j', async (name) => {
-    const res = await register({ displayName: name });
-
-    expect(res.status).toBe(400);
-    expect(Object.keys(res.body.error.fields)).toEqual(['displayName']);
-  });
-
-  test.each([
     ['SamOne', 'Sam\u200DOne'],
     ['Sam\u200COne', 'samone'],
     ['Sam', 'Sam\uFE0F'],
+    ['Sam', '\u200DSam\u200C'],
   ])('%j and %j count as the same name', async (first, second) => {
     await register({ displayName: first });
 
@@ -231,6 +232,22 @@ describe('registering', () => {
       message: 'That display name is taken.',
       fields: { displayName: 'That display name is taken.' },
     });
+  });
+
+  test('a clash on anything else is an unexpected error, not a taken name', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await User.collection.createIndex({ timeZone: 1 }, { unique: true });
+    try {
+      await register();
+      const res = await register({ email: 'other@example.com', displayName: 'Other' });
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('server_error');
+      expect(log).toHaveBeenCalledWith(expect.objectContaining({ code: 11000 }));
+    } finally {
+      await User.collection.dropIndex('timeZone_1');
+      log.mockRestore();
+    }
   });
 
   test.each([
@@ -353,19 +370,6 @@ describe('the own account', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('not_logged_in');
-  });
-
-  test('is never kept by the browser', async () => {
-    const replies = [
-      await register(),
-      await logIn(sam.email),
-      await request(app).get('/api/account'),
-    ];
-    replies.push(await request(app).get('/api/account').set('Cookie', cookieOf(replies[1])));
-
-    for (const reply of replies) {
-      expect(reply.headers['cache-control']).toBe('no-store');
-    }
   });
 
   test.each(['not-an-id', 'abcdefghijkl', '64b7f0000000000000000001', undefined])(

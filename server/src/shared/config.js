@@ -9,6 +9,15 @@ function required(env, name) {
   return env[name];
 }
 
+// The login cookie is only as safe as the secret that signs it.
+function readSessionSecret(env, isProduction) {
+  const secret = required(env, 'SESSION_SECRET');
+  if (isProduction && secret.length < 32) {
+    throw new Error('SESSION_SECRET must be at least 32 characters long in production');
+  }
+  return secret;
+}
+
 function readAppOrigin(env, isProduction) {
   const value = env.APP_ORIGIN || (isProduction ? '' : 'http://localhost:5173');
   const url = URL.parse(value);
@@ -48,7 +57,7 @@ export function loadConfig(env) {
     isProduction,
     port: readPort(env.PORT || 4000),
     mongoUrl: required(env, 'MONGO_URL'),
-    sessionSecret: required(env, 'SESSION_SECRET'),
+    sessionSecret: readSessionSecret(env, isProduction),
     appOrigin: appUrl.origin,
     secureCookies,
     attemptLimits,

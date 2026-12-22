@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/errors.js';
+import { endSessions } from '../../shared/session.js';
 import { User } from './user.model.js';
 
 const duplicateKey = 11000;
@@ -11,14 +12,28 @@ const duplicateKey = 11000;
 const dummyHash = await argon2.hash(randomUUID());
 
 // The unique indexes decide what is taken, so two people registering at the same
-// moment cannot both get through.
-function takenError(error) {
-  if (error.keyPattern.email) {
+// moment cannot both get through. Gives the error to throw: any other one unchanged.
+function explainTaken(error) {
+  if (error.code !== duplicateKey) return error;
+  if (error.keyPattern?.email) {
     const message = 'That email is already registered.';
     return new AppError(409, 'email_taken', message, { email: message });
   }
-  const message = 'That display name is taken.';
-  return new AppError(409, 'name_taken', message, { displayName: message });
+  if (error.keyPattern?.displayNameKey) {
+    const message = 'That display name is taken.';
+    return new AppError(409, 'name_taken', message, { displayName: message });
+  }
+  return error;
+}
+
+// For tidying up after the real change has been saved. It is too late to answer with
+// an error then, so a failure is only logged.
+async function tidyUp(task) {
+  try {
+    await task();
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 // Names that look the same must give the same key: capitals and invisible
@@ -41,7 +56,7 @@ export async function register({ email, displayName, password, timeZone }) {
       timeZone,
     });
   } catch (error) {
-    throw error.code === duplicateKey ? takenError(error) : error;
+    throw explainTaken(error);
   }
 }
 
@@ -69,11 +84,12 @@ export async function updateSettings(user, { displayName, timeZone }) {
   try {
     await user.save();
   } catch (error) {
-    throw error.code === duplicateKey ? takenError(error) : error;
+    throw explainTaken(error);
   }
 }
 
-export async function changePassword(user, { currentPassword, newPassword }) {
+// Gives the account as it is after the change.
+export async function changePassword(user, { currentPassword, newPassword }, { mongoClient }) {
   if (!user.passwordHash) {
     throw new AppError(400, 'no_password', 'This account has no password.');
   }
@@ -81,18 +97,23 @@ export async function changePassword(user, { currentPassword, newPassword }) {
     const message = 'That is not your current password.';
     throw new AppError(400, 'wrong_password', message, { currentPassword: message });
   }
-  user.passwordHash = await argon2.hash(newPassword);
-  await user.save();
+  const changed = await User.findOneAndUpdate(
+    // Only if the password is still the one checked above. Every hash is different, so
+    // of two changes at the same moment only the first finds the account.
+    { _id: user._id, passwordHash: user.passwordHash },
+    { $set: { passwordHash: await argon2.hash(newPassword) }, $inc: { passwordVersion: 1 } },
+    { returnDocument: 'after' },
+  );
+  // Another change, or deleting the account, came first and ended this login.
+  if (!changed) throw new AppError(401, 'not_logged_in', 'Please log in');
+  // Any session left behind has the old version, so it is useless anyway.
+  await tidyUp(() => endSessions(mongoClient, user._id));
+  return changed;
 }
 
-// A file left behind does no harm, so failing to delete it is only logged.
+// A file left behind does no harm.
 async function discardFile(pictures, key) {
-  if (!key) return;
-  try {
-    await pictures.remove(key);
-  } catch (error) {
-    console.error(error);
-  }
+  if (key) await tidyUp(() => pictures.remove(key));
 }
 
 export async function setPicture(user, buffer, pictures) {
@@ -121,15 +142,14 @@ export async function removePicture(user, pictures) {
 // What other features have to remove when an account is deleted.
 const accountCleanups = new Map();
 
-// Registering a name again replaces its cleanup. A cleanup must be safe to run
-// twice, as deleting is tried again after a failure. Returns a function that
-// removes it.
+// Registering a name again replaces its cleanup. A cleanup must be safe to run more
+// than once: see deleteAccount. Returns a function that removes it.
 export function onAccountDelete(name, cleanup) {
   accountCleanups.set(name, cleanup);
   return () => accountCleanups.delete(name);
 }
 
-export async function deleteAccount(user, { displayName, password }, pictures) {
+export async function deleteAccount(user, { displayName, password }, { mongoClient, pictures }) {
   if (displayName !== user.displayName) {
     const message = 'Type your display name exactly as it is.';
     throw new AppError(400, 'wrong_name', message, { displayName: message });
@@ -143,6 +163,10 @@ export async function deleteAccount(user, { displayName, password }, pictures) {
   for (const cleanup of accountCleanups.values()) await cleanup(user._id);
   // The account as it was when deleted, so a picture uploaded meanwhile goes too.
   const deleted = await User.findOneAndDelete({ _id: user._id });
+  // Once more, for what a request that was already running has added since.
+  for (const cleanup of accountCleanups.values()) await tidyUp(() => cleanup(user._id));
+  // Any session left behind has no account, so it is useless anyway.
+  await tidyUp(() => endSessions(mongoClient, user._id));
   await discardFile(pictures, deleted?.picture?.key);
 }
 

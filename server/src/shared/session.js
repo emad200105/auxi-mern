@@ -44,12 +44,15 @@ export function sessionMiddleware({ config, mongoClient }) {
   });
 }
 
-export async function logIn(req, userId) {
+// `user` must be the account as it was when the password was checked, so that a login
+// with an old password also has the old version, which requireUser refuses.
+export async function logIn(req, user) {
   // A new session id, so an id planted before login is worthless.
   await promisify(req.session.regenerate).call(req.session);
-  // The only thing ever written to a session. Changing one later could bring it back
+  // Nothing else is ever written to a session. Changing one later could bring it back
   // after it was ended, because saving also creates what is missing.
-  req.session.userId = String(userId);
+  req.session.userId = String(user._id);
+  req.session.passwordVersion = user.passwordVersion;
 }
 
 // The browser only replaces or drops the cookie if these match the ones it was set with.
@@ -73,9 +76,14 @@ export async function renewLogin(req, res) {
   });
 }
 
+// Ends the session of this request only.
+export async function endSession(req) {
+  await promisify(req.session.destroy).call(req.session);
+}
+
 export async function logOut(req, res) {
   const options = cookieOptions(req);
-  await promisify(req.session.destroy).call(req.session);
+  await endSession(req);
   res.clearCookie(cookieName, options);
 }
 

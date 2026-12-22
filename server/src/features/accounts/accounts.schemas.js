@@ -20,14 +20,10 @@ const password = z.string('Enter your password.');
 const longEmail = `Use at most ${maxEmailLength} characters.`;
 const longPassword = 'Use at most 128 characters.';
 
-// Control characters, invisible formatting characters, line breaks and lone halves
-// of a character pair. The joiners U+200C and U+200D are let through here, as some
-// names and emoji need them.
+// Refuses control characters, invisible formatting characters, line breaks and lone
+// halves of a character pair. The invisible joiners U+200C and U+200D are allowed, as
+// some names and emoji need them. They never make a name different: see toNameKey.
 const noHiddenCharacters = /^(?:[\u200C\u200D]|[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}])*$/u;
-// A joiner that does not have a visible character on both sides. A variation
-// selector may come between the joiner and the character before it.
-const strayJoiner =
-  /(?<![^\s\p{Default_Ignorable_Code_Point}\u2800]\p{Variation_Selector}?)[\u200C\u200D]|[\u200C\u200D](?![^\s\p{Default_Ignorable_Code_Point}\u2800])/u;
 // At least one character that shows. Some, such as the Hangul filler and the empty
 // Braille pattern (U+2800), count as letters or symbols but look blank.
 const somethingVisible = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;
@@ -45,8 +41,7 @@ const displayName = z
       .string()
       .min(3, 'Use at least 3 characters.')
       .max(24, 'Use at most 24 characters.')
-      .regex(somethingVisible, 'Use at least one letter, number or symbol you can see.')
-      .refine((name) => !strayJoiner.test(name), 'Remove any invisible characters.'),
+      .regex(somethingVisible, 'Use at least one letter, number or symbol you can see.'),
   );
 
 const newPassword = password.min(8, 'Use at least 8 characters.').max(128, longPassword);

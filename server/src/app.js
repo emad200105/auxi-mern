@@ -27,6 +27,11 @@ export function createApp({
   if (config.isProduction) app.set('trust proxy', 1);
 
   app.use(helmet());
+  // First, so that errors carry it too: answers can be private and go out of date.
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(express.json({ limit: '100kb' }));
 
   // Before the sessions, so it answers without reading them.

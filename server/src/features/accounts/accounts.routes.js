@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { accountAndAddressLimits, attemptLimit } from '../../shared/limits.js';
 import { readPicture } from '../../shared/pictures.js';
 import { requireUser } from '../../shared/requireUser.js';
-import { endSessions, logIn, logOut, renewLogin } from '../../shared/session.js';
+import { logIn, logOut, renewLogin } from '../../shared/session.js';
 import { validateBody } from '../../shared/validate.js';
 import {
   deleteAccountSchema,
@@ -47,20 +47,15 @@ export function accountRoutes() {
   const deleteLimits = accountAndAddressLimits({ windowMs: 15 * minute, max: 10 });
   const pictureLimits = accountAndAddressLimits({ windowMs: 60 * minute, max: 20 });
 
-  router.use((req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    next();
-  });
-
   router.post('/register', registerLimit, validateBody(registerSchema), async (req, res) => {
     const user = await register(req.body);
-    await logIn(req, user._id);
+    await logIn(req, user);
     res.status(201).json({ account: toOwnAccount(user) });
   });
 
   router.post('/login', loginLimits, validateBody(loginSchema), async (req, res) => {
     const user = await checkLogin(req.body);
-    await logIn(req, user._id);
+    await logIn(req, user);
     res.json({ account: toOwnAccount(user) });
   });
 
@@ -86,8 +81,7 @@ export function accountRoutes() {
     deleteLimits,
     validateBody(deleteAccountSchema),
     async (req, res) => {
-      await deleteAccount(req.user, req.body, req.app.locals.pictures);
-      await endSessions(req.app.locals.mongoClient, req.user._id);
+      await deleteAccount(req.user, req.body, req.app.locals);
       await logOut(req, res);
       res.status(204).end();
     },
@@ -99,10 +93,9 @@ export function accountRoutes() {
     passwordLimits,
     validateBody(passwordSchema),
     async (req, res) => {
-      await changePassword(req.user, req.body);
-      // Ends every session, then starts a fresh one for this device.
-      await endSessions(req.app.locals.mongoClient, req.user._id);
-      await logIn(req, req.user._id);
+      const user = await changePassword(req.user, req.body, req.app.locals);
+      // That ended every session, so this device gets a fresh one.
+      await logIn(req, user);
       res.status(204).end();
     },
   );

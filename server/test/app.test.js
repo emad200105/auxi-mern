@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { User } from '../src/features/accounts/user.model.js';
 import { AppError } from '../src/shared/errors.js';
 import { startTestApp } from './helpers.js';
 
@@ -13,6 +14,10 @@ function extraRoutes(app) {
   });
   app.post('/api/test/echo', (req, res) => res.json(req.body));
   app.get('/api/test/items/:id', (req, res) => res.json(req.params));
+  app.get('/api/test/users/:id', async (req, res) => res.json(await User.findById(req.params.id)));
+  app.get('/api/test/points/:points', async (req, res) => {
+    res.json(await User.find({ points: req.params.points }));
+  });
 }
 
 let server;
@@ -88,6 +93,33 @@ test('a badly encoded address is the sender’s mistake', async () => {
   const res = await request(app).get('/api/test/items/%E0%A4%A');
   expect(res.status).toBe(400);
   expect(res.body.error.code).toBe('bad_request');
+});
+
+test('a malformed id in an address is not found', async () => {
+  const res = await request(app).get('/api/test/users/not-an-id');
+  expect(res.status).toBe(404);
+  expect(res.body.error).toEqual({ code: 'not_found', message: 'Not found' });
+});
+
+test('any other value of the wrong type is still reported as our mistake', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  const res = await request(app).get('/api/test/points/many');
+
+  expect(res.status).toBe(500);
+  expect(log).toHaveBeenCalledWith(expect.objectContaining({ name: 'CastError', path: 'points' }));
+  log.mockRestore();
+});
+
+test('browsers keep no answer of the API', async () => {
+  const answers = [
+    await request(app).get('/api/health').expect(200),
+    await request(app).get('/api/test/items/1').expect(200),
+    await request(app).get('/api/nope').expect(404),
+    await request(app).post('/api/test/echo').send({}).expect(403),
+    await request(app).post('/api/test/echo').type('json').send('{"name":').expect(400),
+  ];
+  for (const answer of answers) expect(answer.headers['cache-control']).toBe('no-store');
 });
 
 test('security headers are set', async () => {

@@ -1,5 +1,6 @@
+import mongoose from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { findUser } from '../src/features/accounts/accounts.service.js';
 import { User } from '../src/features/accounts/user.model.js';
@@ -15,8 +16,11 @@ beforeAll(async () => {
 
 beforeEach(() => server.clear());
 
+afterEach(() => vi.restoreAllMocks());
+
 afterAll(() => server.close());
 
+const sessions = () => server.mongoClient.db().collection('sessions');
 const agentFor = (target) => request.agent(target).set('Origin', server.config.appOrigin);
 
 // A second device: the same account, its own cookie.
@@ -172,6 +176,40 @@ describe('changing the password', () => {
     expect((await here.get('/api/account')).status).toBe(200);
     expect((await other.get('/api/account')).status).toBe(401);
     expect((await someoneElse.get('/api/account')).status).toBe(200);
+  });
+
+  test('works even if the old sessions cannot be removed, and they are useless', async () => {
+    const { agent: here, account, password } = await registeredAgent(app);
+    const other = await loggedIn(account.email, password);
+    const trouble = new Error('database trouble');
+    vi.spyOn(mongoose.mongo.Collection.prototype, 'deleteMany').mockRejectedValueOnce(trouble);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await change(here, password).expect(204);
+
+    expect(log.mock.calls).toEqual([[trouble]]);
+    expect(await sessions().countDocuments()).toBe(2);
+    await here.get('/api/account').expect(200);
+    const refused = await other.get('/api/account').expect(401);
+    expect(refused.body.error.code).toBe('not_logged_in');
+    // Refusing it also removed it.
+    expect(await sessions().countDocuments()).toBe(1);
+  });
+
+  test('accounts and sessions from before password versions keep working', async () => {
+    const { agent: here, account, password } = await registeredAgent(app);
+    const other = await loggedIn(account.email, password);
+    await User.collection.updateMany({}, { $unset: { passwordVersion: 1 } });
+    await sessions().updateMany({}, { $unset: { 'session.passwordVersion': 1 } });
+    await here.get('/api/account').expect(200);
+    // The old session stays behind, so only its version can stop it.
+    vi.spyOn(mongoose.mongo.Collection.prototype, 'deleteMany').mockRejectedValueOnce(new Error());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await change(here, password).expect(204);
+
+    await here.get('/api/account').expect(200);
+    await other.get('/api/account').expect(401);
   });
 
   test('gives this device a new session id', async () => {

@@ -1,6 +1,6 @@
 // The server the browser tests use: the built website, an empty database of its own
 // and a temporary folder for pictures.
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -22,7 +22,7 @@ Object.assign(process.env, {
   PORT: '4100',
   APP_ORIGIN: 'http://127.0.0.1:4100',
   MONGO_URL: mongoUrl.href,
-  SESSION_SECRET: randomUUID(),
+  SESSION_SECRET: randomBytes(32).toString('hex'),
   UPLOAD_DIR: uploadDir,
   ATTEMPT_LIMITS: 'off',
 });

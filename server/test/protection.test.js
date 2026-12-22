@@ -36,7 +36,7 @@ function extraRoutes(app) {
     res.json({});
   });
   app.post('/api/test/log-in', async (req, res) => {
-    await logIn(req, { toString: () => userId });
+    await logIn(req, { _id: { toString: () => userId }, passwordVersion: 0 });
     res.json({});
   });
   app.post('/api/test/log-out', async (req, res) => {
@@ -293,14 +293,18 @@ describe('the login check', () => {
     expect(res.body).toEqual({ displayName: 'Sam' });
   });
 
-  test('the session of a deleted account is ended', async () => {
+  test.each([
+    ['of a deleted account', () => users.clear()],
+    ['from before a password change', () => users.set(userId, { passwordVersion: 1 })],
+  ])('the session %s is ended', async (_, change) => {
     const cookie = await logInCookie();
-    users.clear();
+    change();
 
     const res = await getMe(cookie);
 
     expectNotLoggedIn(res);
-    expect(res.headers['set-cookie'][0]).toMatch(/^auxi\.sid=;/);
+    // The browser may already hold the cookie of a newer login.
+    expect(res.headers['set-cookie']).toBeUndefined();
     expect(await sessions.countDocuments()).toBe(0);
   });
 });

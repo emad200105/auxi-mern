@@ -64,7 +64,7 @@ Only the secret has to be filled in.
 
 | Name | What it is for |
 | --- | --- |
-| `SESSION_SECRET` | Signs the login cookie. A long random text that you keep private. |
+| `SESSION_SECRET` | Signs the login cookie. A long random text that you keep private, at least 32 characters in production. |
 | `MONGO_URL` | Where the database is, ending in the database name. Already set for Docker. |
 | `NODE_ENV` | `production` makes the server also serve the built website. |
 | `PORT` | The server's port, 4000 if empty. `npm run dev` expects 4000. |

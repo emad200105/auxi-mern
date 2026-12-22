@@ -9,7 +9,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/shared/config.js';
 
 const mongoUrl = process.env.TEST_MONGO_URL || 'mongodb://127.0.0.1:27017';
-const env = { MONGO_URL: mongoUrl, SESSION_SECRET: 'test-secret' };
+const env = { MONGO_URL: mongoUrl, SESSION_SECRET: 'a test secret of at least 32 characters' };
 const production = { ...env, NODE_ENV: 'production', APP_ORIGIN: 'https://auxi.example' };
 let clientDir;
 let connection;

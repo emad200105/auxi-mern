@@ -4,7 +4,12 @@ import { describe, expect, test } from 'vitest';
 import { loadConfig } from '../src/shared/config.js';
 
 const required = { MONGO_URL: 'mongodb://x', SESSION_SECRET: 'secret' };
-const production = { ...required, NODE_ENV: 'production', APP_ORIGIN: 'https://auxi.example' };
+const production = {
+  ...required,
+  NODE_ENV: 'production',
+  APP_ORIGIN: 'https://auxi.example',
+  SESSION_SECRET: 'x'.repeat(32),
+};
 const rootDir = fileURLToPath(new URL('../..', import.meta.url));
 
 test('config refuses to start without a session secret', () => {
@@ -66,6 +71,14 @@ describe('in production', () => {
   test('APP_ORIGIN must use https', () => {
     const env = { ...production, APP_ORIGIN: 'http://auxi.example' };
     expect(() => loadConfig(env)).toThrow(/https/);
+  });
+
+  test('SESSION_SECRET must have at least 32 characters', () => {
+    const env = { ...production, SESSION_SECRET: 'x'.repeat(31) };
+    expect(() => loadConfig(env)).toThrow(
+      'SESSION_SECRET must be at least 32 characters long in production',
+    );
+    expect(loadConfig(production).sessionSecret).toBe('x'.repeat(32));
   });
 
   test.each(['http://localhost:4000', 'http://127.0.0.1:4000'])('allows %s', (APP_ORIGIN) => {
