@@ -1,6 +1,8 @@
 import { CircleAlert } from 'lucide-react';
 import { useId } from 'react';
 
+// Field sets id, name, className and the aria attributes for its hint and error
+// itself. Every other prop (type, value, onChange, autoComplete...) goes to the input.
 export function Field({ label, name, error, hint, ...inputProps }) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -18,7 +20,7 @@ export function Field({ label, name, error, hint, ...inputProps }) {
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`min-h-11 w-full rounded-desk border-2 border-ink px-3 text-base disabled:border-muted disabled:bg-grey disabled:text-muted ${error ? 'bg-coral/15' : 'bg-white'}`}
+        className={`min-h-11 w-full rounded-desk border-2 border-ink px-3 text-base disabled:cursor-not-allowed disabled:border-dashed disabled:bg-grey ${error ? 'bg-coral/15' : 'bg-white'}`}
       />
       {hint && (
         <p id={hintId} className="text-sm text-muted">

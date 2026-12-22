@@ -1,4 +1,5 @@
 import { ButtonLink } from '../../components/Button.jsx';
+import { PageHeading } from '../../components/PageHeading.jsx';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { EmptyDesk } from './EmptyDesk.jsx';
 
@@ -8,9 +9,7 @@ export function HomePage({ account }) {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="min-w-0 text-[32px] leading-[1.1] font-extrabold wrap-anywhere desk:text-[38px]">
-          Hello, {account.displayName}
-        </h1>
+        <PageHeading>Hello, {account.displayName}</PageHeading>
         <p className="flex items-baseline gap-2 rounded-desk border-2 border-ink px-4.5 py-2.5">
           <span className="text-2xl leading-tight font-bold">{account.points}</span>{' '}
           <span className="text-muted">{account.points === 1 ? 'point' : 'points'}</span>

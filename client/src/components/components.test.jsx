@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, test, vi } from 'vitest';
 import { Avatar } from './Avatar.jsx';
-import { Button } from './Button.jsx';
+import { Button, ButtonLink } from './Button.jsx';
 import { Dialog } from './Dialog.jsx';
 import { Field } from './Field.jsx';
 import { Panel } from './Panel.jsx';
@@ -52,9 +53,56 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Save' });
     await userEvent.dblClick(button);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveAccessibleName('Save');
+  });
+
+  test('a busy button keeps the keyboard focus', async () => {
+    const { rerender } = render(<Button>Save</Button>);
+    await userEvent.tab();
+    rerender(<Button busy>Save</Button>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toHaveFocus();
+    expect(button).toBeEnabled();
+  });
+
+  test('a form cannot be submitted while its button is busy', async () => {
+    const submit = vi.fn((event) => event.preventDefault());
+    const form = (busy) => (
+      <form onSubmit={submit}>
+        <input aria-label="Name" />
+        <Button type="submit" busy={busy}>
+          Save
+        </Button>
+      </form>
+    );
+    const { rerender } = render(form(false));
+    await userEvent.type(screen.getByLabelText('Name'), 'Sam{Enter}');
+    expect(submit).toHaveBeenCalledTimes(1);
+
+    rerender(form(true));
+    await userEvent.type(screen.getByLabelText('Name'), '{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  test('a disabled button is really disabled', () => {
+    render(<Button disabled>Save</Button>);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  test('buttons keep the classes they are given', () => {
+    render(
+      <MemoryRouter>
+        <Button className="mt-4">Save</Button>
+        <ButtonLink to="/" className="mt-4">
+          Home
+        </ButtonLink>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('mt-4', 'min-h-11');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('mt-4', 'min-h-11');
   });
 });
 
@@ -103,6 +151,47 @@ describe('Dialog', () => {
   });
 });
 
+describe('A dialog that is busy or removed', () => {
+  test('Escape and Close do nothing while a request is running', async () => {
+    const onClose = vi.fn();
+    const dialog = (busy) => (
+      <Dialog open title="Delete your account?" busy={busy} onClose={onClose}>
+        Are you sure?
+      </Dialog>
+    );
+    const { rerender } = render(dialog(true));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    rerender(dialog(false));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('focus returns to the opener when the page removes an open dialog', async () => {
+    function Page() {
+      const [shown, setShown] = useState(false);
+      return (
+        <>
+          <button onClick={() => setShown(true)}>Open</button>
+          {shown && (
+            <Dialog open title="Picture" onClose={() => {}}>
+              <button onClick={() => setShown(false)}>Done</button>
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Page />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
+});
+
 describe('Avatar', () => {
   test('an avatar without a picture shows the first letter', () => {
     const { container } = render(<Avatar name="sam" pictureUrl={null} />);
@@ -126,9 +215,16 @@ describe('Panel', () => {
 });
 
 describe('StatusMessage', () => {
-  test('loading is announced politely', () => {
-    render(<StatusMessage kind="loading">Loading your account</StatusMessage>);
-    expect(screen.getByRole('status')).toHaveTextContent('Loading your account');
+  test('loading is announced in a region that was there before it', () => {
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    const { unmount } = render(<StatusMessage kind="loading">Loading your account</StatusMessage>);
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region).toHaveTextContent('Loading your account');
+
+    unmount();
+    expect(region).toBeEmptyDOMElement();
   });
 
   test('an error is announced and can be retried', async () => {
@@ -151,7 +247,7 @@ describe('StatusMessage', () => {
   test('an empty state is plain text, not an announcement', () => {
     render(<StatusMessage kind="empty">No decks yet</StatusMessage>);
     expect(screen.getByText('No decks yet')).toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

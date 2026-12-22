@@ -1,21 +1,34 @@
 import { CircleAlert, Inbox, LoaderCircle } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { announce } from '../lib/announce.js';
 import { Button } from './Button.jsx';
 
 const kinds = {
-  loading: { Icon: LoaderCircle, role: 'status', look: 'border-transparent', iconLook: 'animate-spin' },
+  loading: { Icon: LoaderCircle, look: 'border-transparent', iconLook: 'animate-spin' },
   empty: { Icon: Inbox, look: 'border-transparent bg-grey' },
-  error: { Icon: CircleAlert, role: 'alert', look: 'border-ink bg-white', iconLook: 'fill-coral' },
+  error: { Icon: CircleAlert, look: 'border-ink bg-white', iconLook: 'fill-coral' },
 };
 
 export function StatusMessage({ kind, children, onRetry }) {
-  const { Icon, role, look, iconLook = '' } = kinds[kind];
+  const { Icon, look, iconLook = '' } = kinds[kind];
+  const textRef = useRef(null);
+
+  useEffect(() => {
+    if (kind === 'loading') return announce(textRef.current.textContent);
+  }, [kind, children]);
+
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-desk border-2 p-4 ${look}`}
     >
-      <div role={role} className="flex min-w-0 items-start gap-2.5">
+      <div
+        role={kind === 'error' ? 'alert' : undefined}
+        className="flex min-w-0 items-start gap-2.5"
+      >
         <Icon aria-hidden="true" size={22} className={`shrink-0 ${iconLook}`} />
-        <div className="min-w-0">{children}</div>
+        <div ref={textRef} className="min-w-0">
+          {children}
+        </div>
       </div>
       {onRetry && (
         <Button variant="plain" onClick={onRetry}>

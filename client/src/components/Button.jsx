@@ -2,25 +2,41 @@ import { LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router';
 
 const shape =
-  'relative inline-flex min-h-11 w-fit items-center justify-center rounded-desk border-2 px-5 py-1.5 text-center font-semibold no-underline';
+  'relative inline-flex min-h-11 w-fit items-center justify-center rounded-desk border-2 border-ink px-5 py-1.5 text-center font-semibold no-underline';
 
 const variants = {
-  primary: 'border-ink bg-ink text-white hover:bg-ink/85',
-  plain: 'border-ink bg-white text-ink hover:bg-grey',
-  danger: 'border-ink bg-coral text-ink hover:bg-coral/80',
+  primary: 'bg-ink text-white hover:bg-ink/85',
+  plain: 'bg-white text-ink hover:bg-grey',
+  danger: 'bg-coral text-ink hover:bg-coral/80',
 };
 
-const disabledLook = 'border-muted bg-grey text-muted';
+const disabledLook = 'border-dashed bg-grey text-ink';
 
-export function Button({ variant = 'primary', busy = false, disabled = false, children, ...props }) {
-  const look = disabled && !busy ? disabledLook : variants[variant];
+export function Button({
+  variant = 'primary',
+  busy = false,
+  disabled = false,
+  className = '',
+  onClick,
+  children,
+  ...props
+}) {
+  // A busy button is not `disabled`, because that would drop the keyboard focus.
+  // Pressing Enter in a form clicks its submit button, so this stops that too.
+  const press = (event) => {
+    if (busy) event.preventDefault();
+    else onClick?.(event);
+  };
+
   return (
     <button
       type="button"
       {...props}
-      className={`${shape} ${look}`}
-      disabled={disabled || busy}
+      onClick={press}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
+      className={`${shape} ${disabled ? disabledLook : variants[variant]} ${className}`}
     >
       {/* The label stays in place, unseen, so the button keeps its width and name. */}
       <span className={busy ? 'opacity-0' : undefined}>{children}</span>
@@ -29,6 +45,6 @@ export function Button({ variant = 'primary', busy = false, disabled = false, ch
   );
 }
 
-export function ButtonLink({ variant = 'primary', ...props }) {
-  return <Link {...props} className={`${shape} ${variants[variant]}`} />;
+export function ButtonLink({ variant = 'primary', className = '', ...props }) {
+  return <Link {...props} className={`${shape} ${variants[variant]} ${className}`} />;
 }

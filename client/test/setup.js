@@ -8,7 +8,8 @@ afterEach(cleanup);
 window.scrollTo = vi.fn();
 
 // jsdom has <dialog> but not showModal. This copies the parts of the browser's
-// behaviour the tests rely on: Escape closes, and focus goes back afterwards.
+// behaviour the tests rely on: Escape closes unless the page cancels it, and focus
+// goes back afterwards.
 const openers = new WeakMap();
 
 HTMLDialogElement.prototype.showModal = function showModal() {
@@ -25,5 +26,7 @@ HTMLDialogElement.prototype.close = function close() {
 };
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') document.querySelector('dialog[open]')?.close();
+  const dialog = document.querySelector('dialog[open]');
+  if (event.key !== 'Escape' || !dialog) return;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
 });
