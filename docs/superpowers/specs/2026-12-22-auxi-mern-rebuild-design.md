@@ -1,6 +1,6 @@
 # Auxi: MERN rebuild design
 
-Status: waiting for approval. Items marked **(proposal)** are suggestions that have not been individually agreed yet.
+Status: approved on 2026-12-22, including the items marked **(proposal)**.
 
 ## 1. What this is and why
 
