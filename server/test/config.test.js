@@ -50,6 +50,14 @@ test.each(['auxi.example', 'localhost:5173'])('refuses the APP_ORIGIN "%s"', (AP
   expect(() => loadConfig({ ...required, APP_ORIGIN })).toThrow(/APP_ORIGIN/);
 });
 
+test.each(['1', '65535'])('accepts the PORT %s', (PORT) => {
+  expect(loadConfig({ ...required, PORT }).port).toBe(Number(PORT));
+});
+
+test.each(['0', '65536', '-1', '80.5', 'web'])('refuses the PORT "%s"', (PORT) => {
+  expect(() => loadConfig({ ...required, PORT })).toThrow(/PORT/);
+});
+
 describe('in production', () => {
   test('APP_ORIGIN must be given', () => {
     expect(() => loadConfig({ ...required, NODE_ENV: 'production' })).toThrow(/APP_ORIGIN/);

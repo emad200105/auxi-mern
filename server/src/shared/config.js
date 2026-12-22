@@ -18,6 +18,14 @@ function readAppOrigin(env, isProduction) {
   return url;
 }
 
+function readPort(value) {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be a whole number from 1 to 65535');
+  }
+  return port;
+}
+
 export function loadConfig(env) {
   const nodeEnv = env.NODE_ENV || 'development';
   const isProduction = nodeEnv === 'production';
@@ -38,7 +46,7 @@ export function loadConfig(env) {
   return {
     nodeEnv,
     isProduction,
-    port: Number(env.PORT || 4000),
+    port: readPort(env.PORT || 4000),
     mongoUrl: required(env, 'MONGO_URL'),
     sessionSecret: required(env, 'SESSION_SECRET'),
     appOrigin: appUrl.origin,

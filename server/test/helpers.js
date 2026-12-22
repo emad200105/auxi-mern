@@ -5,16 +5,21 @@ import { loadConfig } from '../src/shared/config.js';
 
 const mongoUrl = process.env.TEST_MONGO_URL || 'mongodb://127.0.0.1:27017';
 
-export async function startTestApp({ config: overrides, extraRoutes } = {}) {
+export async function startTestApp({ config: overrides, extraRoutes, findUser } = {}) {
   const config = {
     ...loadConfig({ NODE_ENV: 'test', MONGO_URL: mongoUrl, SESSION_SECRET: 'test-secret' }),
+    // Only the tests about limits want them.
+    attemptLimits: false,
     ...overrides,
   };
 
   // Each test file gets its own database, so files can run at the same time.
-  const dbName = `auxi-test-${randomUUID().slice(0, 8)}`;
-  await mongoose.connect(config.mongoUrl, { dbName });
-  const app = createApp({ config, mongoClient: mongoose.connection.getClient(), extraRoutes });
+  // The name goes in the address because sessions use the address's database.
+  const url = new URL(config.mongoUrl);
+  url.pathname = `auxi-test-${randomUUID().slice(0, 8)}`;
+  await mongoose.connect(url.href);
+  const mongoClient = mongoose.connection.getClient();
+  const app = createApp({ config, mongoClient, extraRoutes, findUser });
 
   // Empties the collections but keeps them, so their unique indexes stay.
   async function clear() {
@@ -27,5 +32,5 @@ export async function startTestApp({ config: overrides, extraRoutes } = {}) {
     await mongoose.disconnect();
   }
 
-  return { app, close, clear };
+  return { app, config, mongoClient, close, clear };
 }

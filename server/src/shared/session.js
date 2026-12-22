@@ -1,0 +1,43 @@
+import { promisify } from 'node:util';
+import { MongoStore } from 'connect-mongo';
+import session from 'express-session';
+
+const cookieName = 'auxi.sid';
+const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+
+export function sessionMiddleware({ config, mongoClient }) {
+  return session({
+    name: cookieName,
+    secret: config.sessionSecret,
+    // Visitors who never log in get no session and no cookie.
+    saveUninitialized: false,
+    resave: false,
+    // Each visit starts the 30 days again.
+    rolling: true,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.secureCookies,
+      maxAge: thirtyDays,
+    },
+    store: MongoStore.create({
+      client: mongoClient,
+      collectionName: 'sessions',
+      // Stored as objects, so a user's sessions can be found by userId.
+      stringify: false,
+    }),
+  });
+}
+
+export async function logIn(req, userId) {
+  // A new session id, so an id planted before login is worthless.
+  await promisify(req.session.regenerate).call(req.session);
+  req.session.userId = String(userId);
+}
+
+export async function logOut(req, res) {
+  // A browser only drops the cookie if these match the ones it was set with.
+  const { path, httpOnly, sameSite, secure } = req.session.cookie;
+  await promisify(req.session.destroy).call(req.session);
+  res.clearCookie(cookieName, { path, httpOnly, sameSite, secure });
+}

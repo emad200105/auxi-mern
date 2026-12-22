@@ -12,6 +12,7 @@ function extraRoutes(app) {
     throw new AppError(409, 'name_taken', 'That name is taken', { displayName: 'Taken' });
   });
   app.post('/api/test/echo', (req, res) => res.json(req.body));
+  app.get('/api/test/items/:id', (req, res) => res.json(req.params));
 }
 
 let server;
@@ -58,7 +59,11 @@ test('unexpected errors hide their details', async () => {
 
 describe('bad request bodies', () => {
   const post = (body, type = 'application/json') =>
-    request(app).post('/api/test/echo').set('Content-Type', type).send(body);
+    request(app)
+      .post('/api/test/echo')
+      .set('Origin', server.config.appOrigin)
+      .set('Content-Type', type)
+      .send(body);
 
   test('broken JSON', async () => {
     const res = await post('{"name":');
@@ -77,6 +82,12 @@ describe('bad request bodies', () => {
     expect(res.status).toBe(415);
     expect(res.body.error.code).toBe('bad_request');
   });
+});
+
+test('a badly encoded address is the sender’s mistake', async () => {
+  const res = await request(app).get('/api/test/items/%E0%A4%A');
+  expect(res.status).toBe(400);
+  expect(res.body.error.code).toBe('bad_request');
 });
 
 test('security headers are set', async () => {

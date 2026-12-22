@@ -11,15 +11,15 @@ export function notFound(req, res, next) {
   next(new AppError(404, 'not_found', 'Not found'));
 }
 
-// Express's JSON reader reports problems with its own `type` and `status`.
-function fromBodyParser(error) {
+// Express and its JSON reader put a `status` on mistakes made by the sender.
+function fromExpress(error) {
   if (error.type === 'entity.parse.failed') {
     return new AppError(400, 'invalid_json', 'The request is not valid JSON');
   }
   if (error.type === 'entity.too.large') {
     return new AppError(413, 'too_large', 'The request is too large');
   }
-  if (error.type && error.status >= 400 && error.status < 500) {
+  if (error.status >= 400 && error.status < 500) {
     return new AppError(error.status, 'bad_request', 'The request could not be read');
   }
   return null;
@@ -29,7 +29,7 @@ function fromBodyParser(error) {
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
 
-  let known = error instanceof AppError ? error : fromBodyParser(error);
+  let known = error instanceof AppError ? error : fromExpress(error);
   if (!known) {
     console.error(error);
     known = new AppError(500, 'server_error', 'Something went wrong. Please try again.');

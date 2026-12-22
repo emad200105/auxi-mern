@@ -2,11 +2,21 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import { errorHandler, notFound } from './shared/errors.js';
+import { sameOrigin } from './shared/sameOrigin.js';
+import { sessionMiddleware } from './shared/session.js';
 
 const builtClientDir = fileURLToPath(new URL('../../client/dist', import.meta.url));
 
-export function createApp({ config, extraRoutes, clientDir = builtClientDir }) {
+export function createApp({
+  config,
+  mongoClient,
+  findUser,
+  extraRoutes,
+  clientDir = builtClientDir,
+}) {
   const app = express();
+  app.locals.config = config;
+  app.locals.findUser = findUser;
 
   // Render puts one proxy in front of the server; without this every visitor
   // would seem to come from the proxy's address.
@@ -15,7 +25,9 @@ export function createApp({ config, extraRoutes, clientDir = builtClientDir }) {
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
 
+  // Before the sessions, so it answers without reading them.
   app.get('/api/health', (req, res) => res.json({ ok: true }));
+  app.use('/api', sameOrigin(config), sessionMiddleware({ config, mongoClient }));
   extraRoutes?.(app);
   app.use('/api', notFound);
 
