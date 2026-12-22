@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/gabarito';
+
+@theme {
+  /* Only the Study desk colours exist, so nothing else can slip in. */
+  --color-*: initial;
+  --color-ink: #1b1a22;
+  --color-yellow: #ffd23f;
+  --color-coral: #ff7a59;
+  --color-sky: #bfe0ff;
+  --color-grey: #eceaf2;
+  --color-white: #ffffff;
+  /* Quieter text, for white backgrounds only. */
+  --color-muted: #5b5966;
+
+  --font-sans: 'Gabarito Variable', system-ui, sans-serif;
+  --radius-*: initial;
+  --radius-desk: 8px;
+
+  /* One switch: bottom bar below it, side menu from it. */
+  --breakpoint-*: initial;
+  --breakpoint-desk: 900px;
+}
+
+@layer base {
+  html {
+    /* Keeps a focused field clear of the phone's bottom bar. */
+    scroll-padding-bottom: 6rem;
+  }
+
+  body {
+    background: var(--color-white);
+    color: var(--color-ink);
+    line-height: 1.45;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* A white band inside an ink ring shows on every colour, ink included. */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-white);
+  }
+
+  /* Receives focus from code after a page change; it is not a control. */
+  main:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

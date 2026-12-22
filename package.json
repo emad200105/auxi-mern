@@ -10,8 +10,8 @@
     "client"
   ],
   "scripts": {
-    "dev": "concurrently --kill-others-on-fail \"npm run dev -w server\" \"npm run dev -w client --if-present\"",
-    "build": "npm run build -w client --if-present",
+    "dev": "concurrently --kill-others-on-fail \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
     "start": "npm start -w server",
     "test": "npm test --workspaces",
     "test:e2e": "playwright test",
@@ -21,6 +21,7 @@
     "@eslint/js": "^10.0.1",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1"
   }
 }
