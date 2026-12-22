@@ -117,6 +117,33 @@ export async function removePicture(user, pictures) {
   user.picture = undefined;
 }
 
+// What other features have to remove when an account is deleted.
+const accountCleanups = new Map();
+
+// Registering a name again replaces its cleanup. A cleanup must be safe to run
+// twice, as deleting is tried again after a failure. Returns a function that
+// removes it.
+export function onAccountDelete(name, cleanup) {
+  accountCleanups.set(name, cleanup);
+  return () => accountCleanups.delete(name);
+}
+
+export async function deleteAccount(user, { displayName, password }, pictures) {
+  if (displayName !== user.displayName) {
+    const message = 'Type your display name exactly as it is.';
+    throw new AppError(400, 'wrong_name', message, { displayName: message });
+  }
+  if (user.passwordHash && !(password && (await argon2.verify(user.passwordHash, password)))) {
+    const message = 'That is not your password.';
+    throw new AppError(400, 'wrong_password', message, { password: message });
+  }
+
+  // These come first: if one fails, the account is still there to try again.
+  for (const cleanup of accountCleanups.values()) await cleanup(user._id);
+  await discardFile(pictures, user.picture?.key);
+  await User.deleteOne({ _id: user._id });
+}
+
 // The only shape in which an account leaves the server.
 export function toOwnAccount(user) {
   return {

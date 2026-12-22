@@ -32,12 +32,14 @@ const strayJoiner =
 // Braille pattern (U+2800), count as letters or symbols but look blank.
 const somethingVisible = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;
 
+// NFC joins a letter and its accent, so both ways of typing a name are one name.
+const tidyName = (name) => name.normalize('NFC').trim().replace(/\s+/g, ' ');
+
 const displayName = z
   .string('Choose a display name.')
   // Checked before tidying, which would silently turn some of them into spaces.
   .regex(noHiddenCharacters, 'Remove any line breaks, tabs or invisible characters.')
-  // NFC joins a letter and its accent, so both ways of typing a name are one name.
-  .transform((name) => name.normalize('NFC').trim().replace(/\s+/g, ' '))
+  .transform(tidyName)
   .pipe(
     z
       .string()
@@ -81,4 +83,11 @@ export const passwordSchema = z.object({
     .min(1, 'Enter your current password.')
     .max(128, longPassword),
   newPassword,
+});
+
+export const deleteAccountSchema = z.object({
+  // Tidied like a new name, but not checked: it only has to match the current one.
+  displayName: z.string('Type your display name.').transform(tidyName),
+  // Not needed for an account without a password.
+  password: z.string().max(128, longPassword).optional(),
 });

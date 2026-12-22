@@ -219,6 +219,7 @@ describe('settings need a login', () => {
     ['put', '/api/account/password'],
     ['put', '/api/account/picture'],
     ['delete', '/api/account/picture'],
+    ['delete', '/api/account'],
   ])('%s %s', async (method, url) => {
     const res = await agentFor(app)[method](url).send({});
 

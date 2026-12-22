@@ -5,6 +5,7 @@ import { requireUser } from '../../shared/requireUser.js';
 import { endSessions, logIn, logOut } from '../../shared/session.js';
 import { validateBody } from '../../shared/validate.js';
 import {
+  deleteAccountSchema,
   loginSchema,
   maxEmailLength,
   normalizeEmail,
@@ -15,6 +16,7 @@ import {
 import {
   changePassword,
   checkLogin,
+  deleteAccount,
   register,
   removePicture,
   setPicture,
@@ -42,6 +44,7 @@ export function accountRoutes() {
   ];
 
   const passwordLimits = accountAndAddressLimits({ windowMs: 15 * minute, max: 10 });
+  const deleteLimits = accountAndAddressLimits({ windowMs: 15 * minute, max: 10 });
   const pictureLimits = accountAndAddressLimits({ windowMs: 60 * minute, max: 20 });
 
   router.use((req, res, next) => {
@@ -74,6 +77,19 @@ export function accountRoutes() {
     await updateSettings(req.user, req.body);
     res.json({ account: toOwnAccount(req.user) });
   });
+
+  router.delete(
+    '/',
+    requireUser,
+    deleteLimits,
+    validateBody(deleteAccountSchema),
+    async (req, res) => {
+      await deleteAccount(req.user, req.body, req.app.locals.pictures);
+      await endSessions(req.app.locals.mongoClient, req.user._id);
+      await logOut(req, res);
+      res.status(204).end();
+    },
+  );
 
   router.put(
     '/password',
