@@ -102,12 +102,13 @@ export async function setPicture(user, buffer, pictures) {
     // Gives the account as it was, so with two uploads at once each removes the
     // file it really replaced.
     previous = await User.findByIdAndUpdate(user._id, { picture });
+    // The account was deleted meanwhile, so the picture was not saved.
+    if (!previous) throw new AppError(401, 'not_logged_in', 'Please log in');
   } catch (error) {
     await discardFile(pictures, picture.key);
     throw error;
   }
-  // No previous account means it was deleted meanwhile, so nothing uses the file.
-  await discardFile(pictures, previous ? previous.picture?.key : picture.key);
+  await discardFile(pictures, previous.picture?.key);
   user.picture = picture;
 }
 
@@ -140,8 +141,9 @@ export async function deleteAccount(user, { displayName, password }, pictures) {
 
   // These come first: if one fails, the account is still there to try again.
   for (const cleanup of accountCleanups.values()) await cleanup(user._id);
-  await discardFile(pictures, user.picture?.key);
-  await User.deleteOne({ _id: user._id });
+  // The account as it was when deleted, so a picture uploaded meanwhile goes too.
+  const deleted = await User.findOneAndDelete({ _id: user._id });
+  await discardFile(pictures, deleted?.picture?.key);
 }
 
 // The only shape in which an account leaves the server.

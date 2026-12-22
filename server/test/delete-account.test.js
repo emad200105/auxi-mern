@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises';
+import { access, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -32,6 +32,14 @@ const sessions = () => server.mongoClient.db().collection('sessions');
 const remove = (agent, body) => agent.delete('/api/account').send(body);
 const logInAs = (email, password) =>
   agentFor(app).post('/api/account/login').send({ email, password });
+const savedFile = (url) => path.join(server.config.uploadDir, path.basename(url));
+const filesNow = async () => (await readdir(server.config.uploadDir).catch(() => [])).sort();
+const picture = () =>
+  sharp({ create: { width: 10, height: 10, channels: 3, background: '#ff7a59' } })
+    .png()
+    .toBuffer();
+const upload = async (agent) =>
+  agent.put('/api/account/picture').attach('picture', await picture(), 'photo.png');
 
 function cleanup(name, fn) {
   removeCleanups.push(onAccountDelete(name, fn));
@@ -67,6 +75,15 @@ describe('deleting your account', () => {
     await agent.get('/api/account').expect(200);
   });
 
+  test.each([null, 12345678])('asks in plain words for a password sent as %j', async (password) => {
+    const { agent, account } = await registeredAgent(app);
+
+    const res = await remove(agent, { displayName: account.displayName, password });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields).toEqual({ password: 'Enter your password.' });
+  });
+
   test('spaces around and inside the typed name are tidied first', async () => {
     const { agent, password } = await registeredAgent(app, { displayName: 'Sam Smith' });
 
@@ -85,16 +102,9 @@ describe('deleting your account', () => {
   test('removes the account, its picture and every session', async () => {
     const { agent, account, password } = await registeredAgent(app);
     const other = await loggedIn(account.email, password);
-    const picture = await sharp({
-      create: { width: 10, height: 10, channels: 3, background: '#ff7a59' },
-    })
-      .png()
-      .toBuffer();
-    const uploaded = await agent
-      .put('/api/account/picture')
-      .attach('picture', picture, 'photo.png')
-      .expect(200);
-    const file = path.join(server.config.uploadDir, path.basename(uploaded.body.account.pictureUrl));
+    const uploaded = await upload(agent);
+    expect(uploaded.status).toBe(200);
+    const file = savedFile(uploaded.body.account.pictureUrl);
     await access(file);
 
     const res = await remove(agent, { displayName: account.displayName, password });
@@ -118,6 +128,40 @@ describe('deleting your account', () => {
 
     expect(await User.countDocuments()).toBe(0);
     expect(log).toHaveBeenCalledOnce();
+  });
+
+  test('removes a picture uploaded from another device during the deletion', async () => {
+    const { agent, account, password } = await registeredAgent(app);
+    const other = await loggedIn(account.email, password);
+    await upload(agent);
+    let latest;
+    // Cleanups run after the deleting request has read the account.
+    cleanup('upload meanwhile', async () => {
+      latest = (await upload(other)).body.account.pictureUrl;
+    });
+
+    await remove(agent, { displayName: account.displayName, password }).expect(204);
+
+    await expect(access(savedFile(latest))).rejects.toThrow('ENOENT');
+  });
+
+  test('an upload that finishes after the account is gone leaves no file', async () => {
+    const { agent, account, password } = await registeredAgent(app);
+    const other = await loggedIn(account.email, password);
+    const before = await filesNow();
+    const { save } = app.locals.pictures;
+    // The account is deleted after the file is written, before it is recorded.
+    vi.spyOn(app.locals.pictures, 'save').mockImplementation(async (buffer) => {
+      const saved = await save(buffer);
+      await remove(agent, { displayName: account.displayName, password }).expect(204);
+      return saved;
+    });
+
+    const res = await upload(other);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('not_logged_in');
+    expect(await filesNow()).toEqual(before);
   });
 
   test("another person's account is untouched", async () => {
@@ -167,11 +211,13 @@ describe('deleting your account', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { agent, account, password } = await registeredAgent(app);
     const body = { displayName: account.displayName, password };
+    const file = savedFile((await upload(agent)).body.account.pictureUrl);
 
     const res = await remove(agent, body);
 
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe('server_error');
+    await access(file);
     await agent.get('/api/account').expect(200);
     await logInAs(account.email, password).expect(200);
     await remove(agent, body).expect(204);

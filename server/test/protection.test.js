@@ -1,6 +1,6 @@
 import { MongoStore } from 'connect-mongo';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '../src/app.js';
 import { attemptLimit } from '../src/shared/limits.js';
@@ -82,6 +82,8 @@ beforeEach(async () => {
   lateErrors.length = 0;
   users.set(userId, { displayName: 'Sam' });
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 afterAll(() => server.close());
 
@@ -248,8 +250,7 @@ describe('sessions', () => {
 
   test('other trouble with the session store is still reported', async () => {
     const trouble = new Error('database trouble');
-    const touch = vi
-      .spyOn(MongoStore.prototype, 'touch')
+    vi.spyOn(MongoStore.prototype, 'touch')
       .mockImplementation((sid, data, callback) => callback(trouble));
     const { config, mongoClient } = server;
     const broken = createApp({ config, mongoClient, extraRoutes, findUser });
@@ -258,7 +259,6 @@ describe('sessions', () => {
     await request(broken).get('/api/test/read').set('Cookie', cookie);
 
     await vi.waitFor(() => expect(lateErrors).toEqual([trouble]));
-    touch.mockRestore();
   });
 
   test('logging out ends the session and clears the cookie', async () => {

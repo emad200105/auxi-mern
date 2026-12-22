@@ -89,5 +89,5 @@ export const deleteAccountSchema = z.object({
   // Tidied like a new name, but not checked: it only has to match the current one.
   displayName: z.string('Type your display name.').transform(tidyName),
   // Not needed for an account without a password.
-  password: z.string().max(128, longPassword).optional(),
+  password: password.max(128, longPassword).optional(),
 });
