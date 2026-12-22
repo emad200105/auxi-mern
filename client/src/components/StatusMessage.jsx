@@ -1,21 +1,28 @@
-import { CircleAlert, Inbox, LoaderCircle } from 'lucide-react';
+import { CircleAlert, CircleCheck, Inbox, Info, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { announce } from '../lib/announce.js';
 import { Button } from './Button.jsx';
 
 const kinds = {
-  loading: { Icon: LoaderCircle, look: 'border-transparent', iconLook: 'animate-spin' },
+  loading: {
+    Icon: LoaderCircle,
+    look: 'border-transparent',
+    iconLook: 'animate-spin',
+    announced: true,
+  },
+  success: { Icon: CircleCheck, look: 'border-transparent bg-sky', announced: true },
+  notice: { Icon: Info, look: 'border-transparent bg-sky', announced: true },
   empty: { Icon: Inbox, look: 'border-transparent bg-grey' },
   error: { Icon: CircleAlert, look: 'border-ink bg-white', iconLook: 'fill-coral' },
 };
 
 export function StatusMessage({ kind, children, onRetry }) {
-  const { Icon, look, iconLook = '' } = kinds[kind];
+  const { Icon, look, iconLook = '', announced } = kinds[kind];
   const textRef = useRef(null);
 
   useEffect(() => {
-    if (kind === 'loading') return announce(textRef.current.textContent);
-  }, [kind, children]);
+    if (announced) return announce(textRef.current.textContent);
+  }, [announced, children]);
 
   return (
     <div

@@ -1,19 +1,29 @@
 import { Navigate, Route, Routes } from 'react-router';
+import { AccountGate } from './features/accounts/AccountGate.jsx';
+import { LoggedOutOnly } from './features/accounts/LoggedOutOnly.jsx';
+import { LoginPage } from './features/accounts/LoginPage.jsx';
+import { RegisterPage } from './features/accounts/RegisterPage.jsx';
+import { RequireAccount } from './features/accounts/RequireAccount.jsx';
 import { SettingsPage } from './features/accounts/SettingsPage.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
-import { AppShell } from './layout/AppShell.jsx';
-
-// TEMPORARY: stands in for the logged-in person until the login screens exist.
-const sampleAccount = { displayName: 'Sam', points: 0, pictureUrl: null };
+import { useStartAtTop } from './layout/useStartAtTop.js';
 
 export function App() {
+  useStartAtTop();
+
   return (
-    <AppShell account={sampleAccount}>
+    <AccountGate>
       <Routes>
-        <Route path="/" element={<HomePage account={sampleAccount} />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route element={<LoggedOutOnly />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+        <Route element={<RequireAccount />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </AppShell>
+    </AccountGate>
   );
 }

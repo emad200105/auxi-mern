@@ -1,10 +1,12 @@
 import { ButtonLink } from '../../components/Button.jsx';
 import { PageHeading } from '../../components/PageHeading.jsx';
 import { usePageTitle } from '../../lib/usePageTitle.js';
+import { useAccount } from '../accounts/useAccount.js';
 import { EmptyDesk } from './EmptyDesk.jsx';
 
-export function HomePage({ account }) {
+export function HomePage() {
   usePageTitle('Home');
+  const { account } = useAccount();
 
   return (
     <>
@@ -25,9 +27,12 @@ export function HomePage({ account }) {
             Your desk is clear
           </h2>
           <p className="mb-3 max-w-[44ch]">
-            Nothing is waiting for you right now. Your account is under Settings.
+            Nothing is waiting for you right now.{' '}
+            {account.pictureUrl
+              ? 'Your account is under Settings.'
+              : 'You could finish your profile by adding a picture.'}
           </p>
-          <ButtonLink to="/settings">Open settings</ButtonLink>
+          <ButtonLink to="/settings">{account.pictureUrl ? 'Open settings' : 'Finish your profile'}</ButtonLink>
         </div>
         <div className="flex flex-[1_1_12rem] justify-center">
           <EmptyDesk />

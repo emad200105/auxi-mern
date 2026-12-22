@@ -1,0 +1,429 @@
+import { onlineManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test } from 'vitest';
+import {
+  failure,
+  fakeServer,
+  notLoggedIn,
+  offline,
+  reply,
+  sam,
+} from '../../../test/fakeServer.js';
+import { renderApp } from '../../../test/renderApp.jsx';
+
+const unreachable = 'Could not reach Auxi. Check your connection and try again.';
+const loggedOut = "You've been logged out. Log in to carry on.";
+const samLoggedIn = reply(200, { account: sam });
+
+const button = (name) => screen.getByRole('button', { name });
+const heading = (name) => screen.findByRole('heading', { level: 1, name });
+const status = () => screen.getByRole('status');
+
+async function openLogin(answers) {
+  const server = fakeServer({ 'GET /api/account': notLoggedIn, ...answers });
+  const app = renderApp('/login');
+  await heading('Log in');
+  return { ...server, ...app };
+}
+
+async function openSettings(answers, account = sam) {
+  const server = fakeServer({ 'GET /api/account': reply(200, { account }), ...answers });
+  const app = renderApp('/settings');
+  await heading('Settings');
+  return { ...server, ...app };
+}
+
+async function logInAsSam() {
+  await userEvent.type(screen.getByLabelText('Email'), 'sam@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'long enough');
+  await userEvent.click(button('Log in'));
+}
+
+function showTabAgain() {
+  act(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+}
+
+describe('Opening the app', () => {
+  test('shows a loading message until the account is known', async () => {
+    let answer;
+    const waiting = new Promise((resolve) => (answer = resolve));
+    fakeServer({ 'GET /api/account': () => waiting });
+    renderApp('/');
+    expect(status()).toHaveTextContent('Opening Auxi');
+    answer(samLoggedIn);
+    expect(await heading('Hello, Sam')).toBeInTheDocument();
+  });
+
+  test('an unreachable server gives a retry, not the login page', async () => {
+    const { answers } = fakeServer({ 'GET /api/account': offline });
+    renderApp('/settings');
+    expect(await screen.findByRole('alert')).toHaveTextContent(unreachable);
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+
+    answers['GET /api/account'] = samLoggedIn;
+    await userEvent.click(button('Try again'));
+    expect(await heading('Settings')).toBeInTheDocument();
+  });
+
+  test('a logged-out visitor is sent to login, then back to the page they wanted', async () => {
+    const { requests } = fakeServer({
+      'GET /api/account': notLoggedIn,
+      'POST /api/account/login': samLoggedIn,
+    });
+    const { address } = renderApp('/settings?from=menu#password');
+    await heading('Log in');
+    expect(address()).toBe('/login');
+    expect(screen.queryByText(loggedOut)).not.toBeInTheDocument();
+
+    await logInAsSam();
+    await heading('Settings');
+    expect(address()).toBe('/settings?from=menu#password');
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(requests.at(-1).body).toEqual({ email: 'sam@example.com', password: 'long enough' });
+  });
+
+  test.each(['/login', '/register'])('someone logged in who opens %s goes to Home', async (page) => {
+    fakeServer({ 'GET /api/account': samLoggedIn });
+    const { address } = renderApp(page);
+    await heading('Hello, Sam');
+    expect(address()).toBe('/');
+  });
+});
+
+describe('Login and registration', () => {
+  test('when the server is unreachable the form keeps what was typed', async () => {
+    await openLogin({ 'POST /api/account/login': offline });
+    await logInAsSam();
+    expect(await screen.findByRole('alert')).toHaveTextContent(unreachable);
+    expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com');
+    expect(screen.getByLabelText('Password')).toHaveValue('long enough');
+    expect(button('Log in')).toHaveFocus();
+  });
+
+  test('without any connection the form still answers', async () => {
+    onlineManager.setOnline(false);
+    try {
+      await openLogin({ 'POST /api/account/login': offline });
+      await logInAsSam();
+      expect(await screen.findByRole('alert')).toHaveTextContent(unreachable);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('a wrong password stays on the login page without a logged-out message', async () => {
+    const message = 'Email or password is incorrect';
+    await openLogin({ 'POST /api/account/login': failure(401, 'wrong_login', message) });
+    await logInAsSam();
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByText(loggedOut)).not.toBeInTheDocument();
+  });
+
+  test('pressing Enter twice sends the form once', async () => {
+    let answer;
+    const { requests } = await openLogin({
+      'POST /api/account/login': () => new Promise((resolve) => (answer = resolve)),
+    });
+    await userEvent.type(screen.getByLabelText('Password'), 'long enough{Enter}{Enter}');
+    answer(samLoggedIn);
+    await heading('Hello, Sam');
+    expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(1);
+  });
+
+  test('the password can be shown and hidden', async () => {
+    await openLogin();
+    const password = screen.getByLabelText('Password');
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveAttribute('autocomplete', 'current-password');
+    await userEvent.click(button('Show password'));
+    expect(password).toHaveAttribute('type', 'text');
+    await userEvent.click(button('Hide password'));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  test('says that a forgotten password cannot be reset', async () => {
+    await openLogin();
+    expect(
+      screen.getByText(
+        "Auxi can't reset a forgotten password yet, so keep yours somewhere safe.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  test('registering sends the time zone and opens Home', async () => {
+    const { requests } = await openLogin({
+      'POST /api/account/register': reply(201, { account: sam }),
+    });
+    await userEvent.click(screen.getByRole('link', { name: 'Create an account' }));
+    await heading('Create an account');
+    await userEvent.type(screen.getByLabelText('Email'), 'sam@example.com');
+    await userEvent.type(screen.getByLabelText('Display name'), 'Sam');
+    await userEvent.type(screen.getByLabelText('Password'), 'long enough');
+    await userEvent.click(button('Create account'));
+    await heading('Hello, Sam');
+    expect(requests.at(-1).body).toEqual({
+      email: 'sam@example.com',
+      displayName: 'Sam',
+      password: 'long enough',
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+
+  test('server field errors appear beside their fields', async () => {
+    const taken = 'That display name is taken.';
+    const short = 'Use at least 8 characters.';
+    fakeServer({
+      'GET /api/account': notLoggedIn,
+      'POST /api/account/register': failure(409, 'name_taken', taken, {
+        password: short,
+        displayName: taken,
+      }),
+    });
+    renderApp('/register');
+    await heading('Create an account');
+    await userEvent.type(screen.getByLabelText('Display name'), 'Sam');
+    await userEvent.click(button('Create account'));
+
+    const name = screen.getByLabelText('Display name');
+    await waitFor(() => expect(name).toHaveAccessibleDescription(expect.stringContaining(taken)));
+    // The first one on the page, whatever order the server used.
+    expect(name).toHaveFocus();
+    expect(name).toHaveValue('Sam');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    // Editing clears that field's error only, and the person stays in the field.
+    await userEvent.type(name, 'my');
+    expect(name).not.toHaveAttribute('aria-invalid');
+    expect(name).toHaveFocus();
+    expect(screen.getByText(short)).toBeInTheDocument();
+  });
+});
+
+describe('Leaving', () => {
+  test("logging out clears the previous person's data", async () => {
+    const { answers, queryClient, address } = await openSettings({
+      'POST /api/account/logout': reply(204),
+    });
+    queryClient.setQueryData(['notes'], ['private']);
+    answers['GET /api/account'] = notLoggedIn;
+    await userEvent.click(button('Log out'));
+    await heading('Log in');
+    expect(address()).toBe('/login');
+    expect(queryClient.getQueryData(['notes'])).toBeUndefined();
+    expect(JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))).not.toContain(
+      'Sam',
+    );
+    expect(screen.queryByText(loggedOut)).not.toBeInTheDocument();
+  });
+
+  test('a failed log out says so and stays logged in', async () => {
+    await openSettings({ 'POST /api/account/logout': offline });
+    await userEvent.click(button('Log out'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `You're still logged in. ${unreachable}`,
+    );
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  });
+
+  test('a session that ends mid-use returns to login', async () => {
+    const { answers, queryClient } = await openSettings({
+      'PATCH /api/account': notLoggedIn,
+      'POST /api/account/login': samLoggedIn,
+    });
+    queryClient.setQueryData(['notes'], ['private']);
+    answers['GET /api/account'] = notLoggedIn;
+    await userEvent.click(button('Save profile'));
+    await heading('Log in');
+    expect(status()).toHaveTextContent(loggedOut);
+    expect(queryClient.getQueryData(['notes'])).toBeUndefined();
+
+    await logInAsSam();
+    expect(await heading('Settings')).toBeInTheDocument();
+  });
+
+  test('a log out in another tab is noticed when this tab is shown again', async () => {
+    const { answers } = await openSettings();
+    answers['GET /api/account'] = notLoggedIn;
+    showTabAgain();
+    await heading('Log in');
+    expect(status()).toHaveTextContent(loggedOut);
+  });
+
+  test('losing the connection while the tab is hidden does not close the page', async () => {
+    const { answers, requests } = await openSettings();
+    answers['GET /api/account'] = offline;
+    showTabAgain();
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await act(async () => {});
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  });
+});
+
+describe('Profile', () => {
+  test('saves the name and time zone, and says so', async () => {
+    const saved = { ...sam, displayName: 'Sam Lee', timeZone: 'UTC' };
+    const { requests } = await openSettings({
+      'PATCH /api/account': reply(200, { account: saved }),
+    });
+    const name = screen.getByLabelText('Display name');
+    await userEvent.clear(name);
+    await userEvent.type(name, ' Sam  Lee ');
+    await userEvent.selectOptions(screen.getByLabelText('Time zone'), 'UTC');
+    await userEvent.click(button('Save profile'));
+    await waitFor(() => expect(status()).toHaveTextContent('Profile saved.'));
+    expect(requests.at(-1).body).toEqual({ displayName: ' Sam  Lee ', timeZone: 'UTC' });
+    // As the server tidied it, and also in the menu.
+    expect(name).toHaveValue('Sam Lee');
+    expect(within(screen.getByRole('main').parentElement).getAllByText('Sam Lee')).toHaveLength(2);
+  });
+
+  test('offers the saved time zone even if the browser does not list it', async () => {
+    await openSettings({}, { ...sam, timeZone: 'US/Eastern' });
+    expect(screen.getByLabelText('Time zone')).toHaveValue('US/Eastern');
+    expect(screen.getByRole('option', { name: 'UTC' })).toBeInTheDocument();
+  });
+
+  const pickPicture = (file) =>
+    fireEvent.change(screen.getByLabelText('Picture file'), { target: { files: [file] } });
+
+  test('a new picture is shown first, then saved', async () => {
+    const pictureUrl = '/uploads/new.webp';
+    const { requests } = await openSettings({
+      'PUT /api/account/picture': reply(200, { account: { ...sam, pictureUrl } }),
+    });
+    const file = new File(['picture'], 'me.png', { type: 'image/png' });
+    pickPicture(file);
+    const save = await screen.findByRole('button', { name: 'Save picture' });
+    expect(document.querySelector('main img').src).toMatch(/^data:image\/png/);
+    expect(requests).toHaveLength(1);
+
+    await userEvent.click(save);
+    await waitFor(() => expect(status()).toHaveTextContent('Picture saved.'));
+    expect(requests.at(-1).body.get('picture')).toEqual(file);
+    expect(document.querySelector('main img')).toHaveAttribute('src', pictureUrl);
+    expect(button('Choose picture')).toHaveFocus();
+  });
+
+  test.each([
+    ['a file that is not a picture', 'notes.pdf', 'application/pdf', 1, 'Choose a JPG, PNG, WebP or GIF picture.'],
+    ['a picture that is too large', 'me.png', 'image/png', 5 * 1024 * 1024 + 1, 'Choose a picture of at most 5 MB and 40 megapixels.'],
+  ])('%s is refused before it is sent', async (_, name, type, size, message) => {
+    const { requests } = await openSettings();
+    pickPicture(new File([new Uint8Array(size)], name, { type }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByRole('button', { name: 'Save picture' })).not.toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+  });
+
+  test('a picture can be removed', async () => {
+    await openSettings(
+      { 'DELETE /api/account/picture': samLoggedIn },
+      { ...sam, pictureUrl: '/uploads/old.webp' },
+    );
+    await userEvent.click(button('Remove picture'));
+    await waitFor(() => expect(status()).toHaveTextContent('Picture removed.'));
+    expect(document.querySelector('main img')).not.toBeInTheDocument();
+    expect(button('Choose picture')).toHaveFocus();
+  });
+});
+
+describe('Password', () => {
+  test('changing it empties the form and says so', async () => {
+    const { requests } = await openSettings({ 'PUT /api/account/password': reply(204) });
+    await userEvent.type(screen.getByLabelText('Current password'), 'long enough');
+    await userEvent.type(screen.getByLabelText('New password'), 'even longer');
+    await userEvent.click(button('Change password'));
+    await waitFor(() => expect(status()).toHaveTextContent('Password changed.'));
+    expect(requests.find(({ method }) => method === 'PUT').body).toEqual({
+      currentPassword: 'long enough',
+      newPassword: 'even longer',
+    });
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByLabelText('New password')).toHaveValue('');
+  });
+
+  test('a wrong current password does not log the person out', async () => {
+    const message = 'That is not your current password.';
+    await openSettings({
+      'PUT /api/account/password': failure(400, 'wrong_password', message, {
+        currentPassword: message,
+      }),
+    });
+    await userEvent.type(screen.getByLabelText('Current password'), 'wrong');
+    await userEvent.click(button('Change password'));
+    const current = screen.getByLabelText('Current password');
+    await waitFor(() => expect(current).toHaveAccessibleDescription(message));
+    expect(current).toHaveFocus();
+  });
+
+  test('an account without a password gets a sentence instead of the form', async () => {
+    await openSettings({}, { ...sam, hasPassword: false });
+    const panel = within(screen.getByRole('region', { name: 'Password' }));
+    expect(panel.getByText('Your account has no password.')).toBeInTheDocument();
+    expect(panel.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('Deleting the account', () => {
+  const openDialog = async () => {
+    await userEvent.click(button('Delete account'));
+    return within(screen.getByRole('dialog', { name: 'Delete your account?' }));
+  };
+
+  test('delete stays disabled until the display name matches', async () => {
+    await openSettings({}, { ...sam, displayName: 'Sam Lee' });
+    const dialog = await openDialog();
+    expect(
+      dialog.getByText(
+        "This permanently deletes your account and everything in it. It can't be undone.",
+      ),
+    ).toBeInTheDocument();
+    const confirm = dialog.getByRole('button', { name: 'Delete my account' });
+    const name = dialog.getByLabelText('Your display name');
+    expect(confirm).toBeDisabled();
+    await userEvent.type(name, 'sam lee');
+    expect(confirm).toBeDisabled();
+    await userEvent.clear(name);
+    await userEvent.type(name, ' Sam  Lee ');
+    expect(confirm).toBeEnabled();
+  });
+
+  test('the dialog stays open while deleting, then login says it is done', async () => {
+    let answer;
+    const { answers, requests } = await openSettings({
+      'DELETE /api/account': () => new Promise((resolve) => (answer = resolve)),
+    });
+    const dialog = await openDialog();
+    await userEvent.type(dialog.getByLabelText('Your display name'), 'Sam');
+    await userEvent.type(dialog.getByLabelText('Password'), 'long enough');
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete my account' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(requests.at(-1).body).toEqual({ displayName: 'Sam', password: 'long enough' });
+
+    answers['GET /api/account'] = notLoggedIn;
+    answer(reply(204));
+    await heading('Log in');
+    expect(status()).toHaveTextContent('Your account has been deleted.');
+  });
+
+  test('a wrong password is shown in the dialog', async () => {
+    const message = 'That is not your password.';
+    await openSettings({
+      'DELETE /api/account': failure(400, 'wrong_password', message, { password: message }),
+    });
+    const dialog = await openDialog();
+    await userEvent.type(dialog.getByLabelText('Your display name'), 'Sam{Enter}');
+    const password = dialog.getByLabelText('Password');
+    await waitFor(() => expect(password).toHaveAccessibleDescription(message));
+    expect(password).toHaveFocus();
+  });
+
+  test('an account without a password is not asked for one', async () => {
+    await openSettings({}, { ...sam, hasPassword: false });
+    const dialog = await openDialog();
+    expect(dialog.queryByLabelText('Password')).not.toBeInTheDocument();
+  });
+});

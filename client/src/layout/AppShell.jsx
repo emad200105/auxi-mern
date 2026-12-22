@@ -1,22 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { NavLink, useLocation, useNavigationType } from 'react-router';
+import { NavLink } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
 import { navigation } from './navigation.js';
-
-// Starts each new page at its top, for the eye and for the keyboard.
-function useStartAtTop(mainRef) {
-  const { pathname } = useLocation();
-  const navigationType = useNavigationType();
-  const lastPathname = useRef(pathname);
-
-  useEffect(() => {
-    if (lastPathname.current === pathname) return;
-    lastPathname.current = pathname;
-    mainRef.current.focus({ preventScroll: true });
-    // On Back and Forward the browser returns to where the person was.
-    if (navigationType !== 'POP') window.scrollTo(0, 0);
-  }, [pathname, navigationType, mainRef]);
-}
 
 function MenuLink({ label, to, icon: Icon }) {
   return (
@@ -38,9 +22,6 @@ function MenuLink({ label, to, icon: Icon }) {
 }
 
 export function AppShell({ account, children }) {
-  const mainRef = useRef(null);
-  useStartAtTop(mainRef);
-
   return (
     <div className="flex min-h-dvh max-desk:flex-col">
       <a
@@ -69,7 +50,6 @@ export function AppShell({ account, children }) {
       </div>
 
       <main
-        ref={mainRef}
         id="content"
         tabIndex={-1}
         className="flex min-w-0 flex-1 flex-col gap-5.5 pt-7.5 pr-[max(clamp(1rem,3vw,2.5rem),env(safe-area-inset-right))] pb-10 pl-[max(clamp(1rem,3vw,2.5rem),env(safe-area-inset-left))] desk:pl-[clamp(1rem,3vw,2.5rem)]"

@@ -3,7 +3,8 @@ import { useId } from 'react';
 
 // Field sets id, name, className and the aria attributes for its hint and error
 // itself. Every other prop (type, value, onChange, autoComplete...) goes to the input.
-export function Field({ label, name, error, hint, ...inputProps }) {
+// `as="select"` gives a list to choose from, with the options as children.
+export function Field({ label, name, error, hint, as: Control = 'input', ...inputProps }) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -14,7 +15,7 @@ export function Field({ label, name, error, hint, ...inputProps }) {
       <label htmlFor={id} className="self-start font-semibold">
         {label}
       </label>
-      <input
+      <Control
         {...inputProps}
         id={id}
         name={name}

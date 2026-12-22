@@ -34,6 +34,19 @@ describe('Field', () => {
   });
 });
 
+describe('Field as a list', () => {
+  test('shows its options and is linked to its error', () => {
+    render(
+      <Field label="Time zone" name="timeZone" as="select" error="Choose a time zone.">
+        <option>UTC</option>
+      </Field>,
+    );
+    const list = screen.getByRole('combobox', { name: 'Time zone' });
+    expect(list).toHaveValue('UTC');
+    expect(list).toHaveAccessibleDescription('Choose a time zone.');
+  });
+});
+
 describe('Button', () => {
   test('a busy button cannot be pressed twice', async () => {
     const save = vi.fn();
@@ -225,6 +238,11 @@ describe('StatusMessage', () => {
 
     unmount();
     expect(region).toBeEmptyDOMElement();
+  });
+
+  test.each(['success', 'notice'])('a %s message is announced', (kind) => {
+    render(<StatusMessage kind={kind}>Profile saved.</StatusMessage>);
+    expect(screen.getByRole('status')).toHaveTextContent('Profile saved.');
   });
 
   test('an error is announced and can be retried', async () => {
