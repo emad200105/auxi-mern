@@ -1,60 +1,133 @@
 # Auxi
 
-Auxi is a JavaFX productivity assistant application built in Java 21. The project uses a modular Java application structure with `javafx-controls`, `javafx-fxml`, and `FormsFX` for UI and form handling.
+Auxi is a study app: one calm place for your studies. It began as my first project, a
+desktop app written in JavaFX with a MySQL database. This is its rebuild as a web app on
+MongoDB, Express, React and Node, fixing the original's mistakes instead of copying them.
+The original is kept on the
+[`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original).
 
-## Overview
+**The rebuild has only just started.** Today you can create an account, log in and look
+after it. The study tools come next.
 
-The application appears to provide an integrated personal assistant experience with features such as:
-- User registration and login
-- Profile management
-- Notes and note loading
-- News feed display
-- Chat and chat app functionality
-- Pomodoro timer
-- Flashcards and deck management
-- Calendar and scheduling
-- Activity tracking
-- Server/chat networking support
+![The login page](docs/images/login.png)
 
-## Project Structure
+![The settings page on a computer](docs/images/settings.png)
 
-- `pom.xml` - Maven project configuration and dependencies
-- `src/main/java` - Java source files
-- `src/main/resources` - resources including FXML files and assets
-- `src/main/java/module-info.java` - Java module declarations
-- `mysql-connector-j-8.3.0/` - included MySQL connector source tree (external component)
+<img src="docs/images/home-phone.png" alt="The home page on a phone" width="300">
 
-## Requirements
+## Progress
 
-- Java 21
-- Maven
-- JavaFX 21 runtime
-- Windows, macOS, or Linux with a supported JDK and display environment for JavaFX
+| Step | What | State |
+| --- | --- | --- |
+| 1 | Accounts, settings and the look of the app | Built |
+| 2 | Flashcards with spaced repetition | Not started |
+| 3 | Notes | Not started |
+| 4 | Tasks and calendar | Not started |
+| 5 | Focus timer and points | Not started |
+| 6 | People, following, blocking and rankings | Not started |
+| 7 | Feed and comments | Not started |
+| 8 | Live chat | Not started |
+| 9 | Demo, Google sign-in and going online | Not started |
 
-## Build and Run
+Step 1 means: register, log in and out, change your display name, time zone, password and
+profile picture, and delete your account, on a computer or a phone. There is no "forgot
+password", and Auxi is not online yet.
 
-Use Maven to build and run the application:
+## Run it on your computer
 
-```bash
-mvn clean javafx:run
-```
-
-If you want to build a normal Maven package first:
+You need [Node](https://nodejs.org) 22.22 or newer and [Docker](https://www.docker.com)
+(only to run MongoDB).
 
 ```bash
-mvn clean package
+git clone https://github.com/emad200105/auxi-mern.git
+cd auxi-mern
+npm ci
+docker compose up -d        # starts MongoDB
+cp .env.example .env
 ```
 
-## Main entry point
+Make a secret and put it after `SESSION_SECRET=` in `.env`:
 
-The main JavaFX application class is `com.example.auxi.HelloApplication`.
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
-## Notes
+Then start the app and open <http://localhost:5173>:
 
-- The project uses a modular setup with `module com.example.auxi` defined in `src/main/java/module-info.java`.
-- Application launch is configured through the `javafx-maven-plugin` in `pom.xml`.
-- Database connectivity is supported through `com.example.auxi.db.dbConnection` and requires a compatible SQL backend if enabled.
+```bash
+npm run dev
+```
 
-## Contribution
+### Settings in `.env`
 
-This README is intended to document the project structure and usage. If you want to extend the project, start by exploring the controller classes under `src/main/java/com/example/auxi/controller` and the FXML layouts in `src/main/resources`.
+Only the secret has to be filled in.
+
+| Name | What it is for |
+| --- | --- |
+| `SESSION_SECRET` | Signs the login cookie. A long random text that you keep private. |
+| `MONGO_URL` | Where the database is, ending in the database name. Already set for Docker. |
+| `NODE_ENV` | `production` makes the server also serve the built website. |
+| `PORT` | The server's port, 4000 if empty. `npm run dev` expects 4000. |
+| `APP_ORIGIN` | The address people open the website at. Empty means `http://localhost:5173` in development. Required in production. |
+| `UPLOAD_DIR` | Folder for profile pictures, `uploads` if empty. |
+| `ATTEMPT_LIMITS` | `off` removes the limits on repeated attempts. Only allowed on localhost. |
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs the server and the website, restarting them as you edit |
+| `npm run build` | Builds the website |
+| `npm start` | Runs the server |
+| `npm test` | Unit and API tests (MongoDB must be running) |
+| `npm run test:e2e` | Builds, then runs the browser tests (MongoDB must be running) |
+| `npm run lint` | Checks the code |
+
+Before the first browser test run, install the browser:
+`npx playwright install --with-deps chromium`. The tests use port 4100 and their own
+database, `auxi-e2e`, which they empty first. All of these checks also run on GitHub for
+every push.
+
+## Putting it on a server
+
+The server needs `NODE_ENV=production` and an `APP_ORIGIN` that starts with `https://`,
+behind one proxy that handles HTTPS. Install with `npm ci --include=dev`, because the
+build tools are development dependencies, then `npm run build` and `npm start`. Profile
+pictures are saved on the server's own disk, so that disk has to be kept.
+
+## Folder layout
+
+```
+client/src/
+  features/     screens and data loading, one folder per feature
+  components/   shared buttons, fields, dialogs and messages
+  layout/       side menu and bottom bar
+  lib/          talking to the server, forms
+server/src/
+  features/     routes, rules and data model, one folder per feature
+  shared/       sessions, errors, limits, pictures, settings
+server/test/    API tests
+e2e/            browser tests
+docs/           design, plan and screenshots
+```
+
+## How the main parts work
+
+- **Logging in.** The server keeps the session in MongoDB; the browser only holds a cookie
+  that scripts cannot read. Passwords are stored as Argon2 hashes. Changing the password
+  logs out your other devices.
+- **Protecting changes.** A request that changes something is refused unless it comes from
+  Auxi's own address, and repeated attempts, such as at a password, are limited.
+- **Server code.** Routes only handle the request and the reply; the rules are in the
+  `*.service.js` file. Zod checks incoming data, and every error has the same shape.
+- **Unique names.** The database's own unique indexes decide whether an email or display
+  name is taken, so two people cannot both get it at the same moment.
+- **Pictures.** A file is checked by its content, resized and saved again as WebP, which
+  also removes hidden data such as the location.
+- **Website.** TanStack Query holds the account. When the login changes, requests still on
+  their way are cancelled, so one person's data never shows up for the next.
+
+## More
+
+- [Design of the rebuild](docs/superpowers/specs/2026-12-22-auxi-mern-rebuild-design.md)
+- [Plan for step 1](docs/superpowers/plans/2026-12-22-step-1-foundation-accounts.md)

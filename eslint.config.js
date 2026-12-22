@@ -10,12 +10,6 @@ export default [
       'test-results/**',
       'playwright-report/**',
       '.superpowers/**',
-      // The old Java app, still in the repo for now.
-      'src/**',
-      'target/**',
-      '.idea/**',
-      'mysql-connector-j-8.3.0/**',
-      'cve-assessment-results.json',
     ],
   },
   js.configs.recommended,
@@ -32,5 +26,10 @@ export default [
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+  },
+  {
+    // The browser tests run in Node, but hand some functions to the page to run.
+    files: ['e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ];
