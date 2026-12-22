@@ -1,4 +1,4 @@
-import { api } from '../../lib/api.js';
+import { api, cancelRequests } from '../../lib/api.js';
 
 // Under this key the cache holds { account }. When nobody is logged in, account is
 // null and there may also be:
@@ -8,45 +8,78 @@ export const accountKey = ['account'];
 
 const loggedOutNotice = "You've been logged out. Log in to carry on.";
 
-// Everything else in the cache belongs to the person who was logged in.
-function forgetOtherData(queryClient) {
+// Whenever another person, or nobody, takes the place of the one who was logged in,
+// that person's requests and data go.
+function forgetPrevious(queryClient, nextAccount) {
+  const previous = queryClient.getQueryData(accountKey)?.account;
+  if (previous?.id === nextAccount?.id) return;
+  cancelRequests();
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== accountKey[0] });
 }
 
-async function store(queryClient, state) {
-  // An answer that is still on its way is older than this, so it must not replace it.
+// Every change to the account in the cache goes through here. `getNext` receives what
+// the cache holds at that moment.
+async function store(queryClient, getNext) {
+  // An account check that is still on its way is older than this change.
   await queryClient.cancelQueries({ queryKey: accountKey });
-  queryClient.setQueryData(accountKey, state);
+  const next = getNext(queryClient.getQueryData(accountKey));
+  forgetPrevious(queryClient, next.account);
+  queryClient.setQueryData(accountKey, next);
 }
 
-export function saveAccount(queryClient, account) {
-  return store(queryClient, { account });
+// After logging in or registering.
+export function startSession(queryClient, account) {
+  return store(queryClient, () => ({ account }));
 }
 
-// For logging out and for deleting the account.
-export async function leaveAccount(queryClient, notice) {
-  await store(queryClient, { account: null, onPurpose: true, notice });
-  forgetOtherData(queryClient);
+// After saving part of the account. Saves can overlap, so the rest of this answer may
+// be older than what is shown: only the named `fields` are taken from it.
+export function updateAccount(queryClient, saved, fields) {
+  return store(queryClient, (current) => {
+    // Another window logged in as someone else, so this is a whole new account.
+    if (current.account?.id !== saved.id) return { account: saved };
+    const changes = Object.fromEntries(fields.map((field) => [field, saved[field]]));
+    return { account: { ...current.account, ...changes } };
+  });
 }
 
-// For a login that ended without the person asking for it.
-export async function endSession(queryClient) {
-  await store(queryClient, { account: null, notice: loggedOutNotice });
-  forgetOtherData(queryClient);
+// After logging out or deleting the account `leaving`.
+export async function leaveAccount(queryClient, leaving, notice) {
+  const { account } = queryClient.getQueryData(accountKey);
+  // The answer came so late that someone else has logged in. Only the server knows
+  // which of the two the browser is left with.
+  if (account && account.id !== leaving.id) return checkAccount(queryClient);
+  await store(queryClient, () => ({ account: null, onPurpose: true, notice }));
 }
 
-// The query that asks the server who is logged in.
-export async function fetchAccount({ client }) {
+// After the server said that nobody is logged in.
+export function endSession(queryClient) {
+  return store(queryClient, (current) =>
+    current?.account ? { account: null, notice: loggedOutNotice } : (current ?? { account: null }),
+  );
+}
+
+// Asks the server again who is logged in.
+export function checkAccount(queryClient) {
+  return queryClient.invalidateQueries({ queryKey: accountKey });
+}
+
+// The query behind useAccount.
+export async function fetchAccount({ client, signal }) {
   let account = null;
   try {
     ({ account } = await api('/account'));
   } catch (error) {
     if (error.code !== 'not_logged_in') throw error;
   }
+  // A cancelled check is out of date and must not change anything.
+  signal.throwIfAborted();
 
   // Another tab may have logged out, or logged in as someone else.
-  const previous = client.getQueryData(accountKey)?.account;
-  const personLeft = previous && previous.id !== account?.id;
-  if (personLeft) forgetOtherData(client);
-  return { account, notice: personLeft && !account ? loggedOutNotice : undefined };
+  const current = client.getQueryData(accountKey);
+  forgetPrevious(client, account);
+  if (account) return { account };
+  if (current?.account) return { account: null, notice: loggedOutNotice };
+  // Still nobody, so the login page keeps its notice.
+  return current ?? { account: null };
 }

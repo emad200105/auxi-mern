@@ -16,7 +16,7 @@ export function useAccount() {
     notice: data?.notice,
     onPurpose: data?.onPurpose,
     // Once the account is known, a failed later check changes nothing on screen.
-    isLoading: !data && isFetching,
+    isLoading: !data && (isFetching || !error),
     error: !data && !isFetching ? error : null,
     retry: refetch,
   };

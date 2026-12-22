@@ -24,7 +24,7 @@ export function Field({ label, name, error, hint, as: Control = 'input', ...inpu
         className={`min-h-11 w-full rounded-desk border-2 border-ink px-3 text-base disabled:cursor-not-allowed disabled:border-dashed disabled:bg-grey ${error ? 'bg-coral/15' : 'bg-white'}`}
       />
       {hint && (
-        <p id={hintId} className="text-sm text-muted">
+        <p id={hintId} className="text-sm wrap-anywhere text-muted">
           {hint}
         </p>
       )}

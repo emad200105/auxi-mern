@@ -15,10 +15,14 @@ import { renderApp } from '../../../test/renderApp.jsx';
 const unreachable = 'Could not reach Auxi. Check your connection and try again.';
 const loggedOut = "You've been logged out. Log in to carry on.";
 const samLoggedIn = reply(200, { account: sam });
+const ann = { ...sam, id: '2', email: 'ann@example.com', displayName: 'Ann' };
+const annLoggedIn = reply(200, { account: ann });
 
 const button = (name) => screen.getByRole('button', { name });
 const heading = (name) => screen.findByRole('heading', { level: 1, name });
 const status = () => screen.getByRole('status');
+// The announcement comes just after the message itself appears.
+const expectStatus = (text) => waitFor(() => expect(status()).toHaveTextContent(text));
 
 async function openLogin(answers) {
   const server = fakeServer({ 'GET /api/account': notLoggedIn, ...answers });
@@ -40,6 +44,29 @@ async function logInAsSam() {
   await userEvent.click(button('Log in'));
 }
 
+// An answer that only arrives when the test calls `arrive`.
+function lateAnswer() {
+  let resolve;
+  const answer = () => new Promise((done) => (resolve = done));
+  return { answer, arrive: (result) => act(async () => resolve(result)) };
+}
+
+function choosePicture() {
+  const file = new File(['picture'], 'me.png', { type: 'image/png' });
+  fireEvent.change(screen.getByLabelText('Picture file'), { target: { files: [file] } });
+  return screen.findByRole('button', { name: 'Save picture' });
+}
+
+async function savePicture() {
+  await userEvent.click(await choosePicture());
+}
+
+async function saveName(name) {
+  await userEvent.clear(screen.getByLabelText('Display name'));
+  await userEvent.type(screen.getByLabelText('Display name'), name);
+  await userEvent.click(button('Save profile'));
+}
+
 function showTabAgain() {
   act(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
 }
@@ -50,7 +77,7 @@ describe('Opening the app', () => {
     const waiting = new Promise((resolve) => (answer = resolve));
     fakeServer({ 'GET /api/account': () => waiting });
     renderApp('/');
-    expect(status()).toHaveTextContent('Opening Auxi');
+    await expectStatus('Opening Auxi');
     answer(samLoggedIn);
     expect(await heading('Hello, Sam')).toBeInTheDocument();
   });
@@ -233,9 +260,9 @@ describe('Leaving', () => {
     });
     queryClient.setQueryData(['notes'], ['private']);
     answers['GET /api/account'] = notLoggedIn;
-    await userEvent.click(button('Save profile'));
+    await saveName('Sammy');
     await heading('Log in');
-    expect(status()).toHaveTextContent(loggedOut);
+    await expectStatus(loggedOut);
     expect(queryClient.getQueryData(['notes'])).toBeUndefined();
 
     await logInAsSam();
@@ -247,7 +274,7 @@ describe('Leaving', () => {
     answers['GET /api/account'] = notLoggedIn;
     showTabAgain();
     await heading('Log in');
-    expect(status()).toHaveTextContent(loggedOut);
+    await expectStatus(loggedOut);
   });
 
   test('losing the connection while the tab is hidden does not close the page', async () => {
@@ -271,7 +298,7 @@ describe('Profile', () => {
     await userEvent.type(name, ' Sam  Lee ');
     await userEvent.selectOptions(screen.getByLabelText('Time zone'), 'UTC');
     await userEvent.click(button('Save profile'));
-    await waitFor(() => expect(status()).toHaveTextContent('Profile saved.'));
+    await expectStatus('Profile saved.');
     expect(requests.at(-1).body).toEqual({ displayName: ' Sam  Lee ', timeZone: 'UTC' });
     // As the server tidied it, and also in the menu.
     expect(name).toHaveValue('Sam Lee');
@@ -299,7 +326,7 @@ describe('Profile', () => {
     expect(requests).toHaveLength(1);
 
     await userEvent.click(save);
-    await waitFor(() => expect(status()).toHaveTextContent('Picture saved.'));
+    await expectStatus('Picture saved.');
     expect(requests.at(-1).body.get('picture')).toEqual(file);
     expect(document.querySelector('main img')).toHaveAttribute('src', pictureUrl);
     expect(button('Choose picture')).toHaveFocus();
@@ -316,15 +343,228 @@ describe('Profile', () => {
     expect(requests).toHaveLength(1);
   });
 
-  test('a picture can be removed', async () => {
-    await openSettings(
+  test('removing the picture asks first', async () => {
+    const { requests } = await openSettings(
       { 'DELETE /api/account/picture': samLoggedIn },
       { ...sam, pictureUrl: '/uploads/old.webp' },
     );
     await userEvent.click(button('Remove picture'));
-    await waitFor(() => expect(status()).toHaveTextContent('Picture removed.'));
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove your picture?' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Keep picture' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+
+    await userEvent.click(button('Remove picture'));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove picture' }),
+    );
+    await expectStatus('Picture removed.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.querySelector('main img')).not.toBeInTheDocument();
     expect(button('Choose picture')).toHaveFocus();
+  });
+
+  test('a picture that could not be removed says so in the dialog', async () => {
+    await openSettings(
+      { 'DELETE /api/account/picture': offline },
+      { ...sam, pictureUrl: '/uploads/old.webp' },
+    );
+    await userEvent.click(button('Remove picture'));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove picture' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(unreachable);
+  });
+
+  test('only what was changed is sent', async () => {
+    const { requests } = await openSettings({
+      'PATCH /api/account': reply(200, { account: { ...sam, timeZone: 'UTC' } }),
+    });
+    await userEvent.selectOptions(screen.getByLabelText('Time zone'), 'UTC');
+    await userEvent.click(button('Save profile'));
+    await expectStatus('Profile saved.');
+    expect(requests.at(-1).body).toEqual({ timeZone: 'UTC' });
+  });
+
+  test('a rename made elsewhere is shown and not undone', async () => {
+    const renamed = { ...sam, displayName: 'Samuel' };
+    const { answers, requests } = await openSettings({
+      'PATCH /api/account': reply(200, { account: { ...renamed, timeZone: 'UTC' } }),
+    });
+    answers['GET /api/account'] = reply(200, { account: renamed });
+    showTabAgain();
+    await waitFor(() => expect(screen.getByLabelText('Display name')).toHaveValue('Samuel'));
+    await userEvent.selectOptions(screen.getByLabelText('Time zone'), 'UTC');
+    await userEvent.click(button('Save profile'));
+    await expectStatus('Profile saved.');
+    expect(requests.at(-1).body).toEqual({ timeZone: 'UTC' });
+  });
+
+  test('saving without a change says so and sends nothing', async () => {
+    const { requests } = await openSettings();
+    await userEvent.click(button('Save profile'));
+    await expectStatus('Nothing has changed.');
+    expect(requests).toHaveLength(1);
+  });
+
+  test('text typed after submitting is kept, and not called saved', async () => {
+    const save = lateAnswer();
+    await openSettings({ 'PATCH /api/account': save.answer });
+    await saveName('Sammy');
+    await userEvent.type(screen.getByLabelText('Display name'), ' Lee');
+    await save.arrive(reply(200, { account: { ...sam, displayName: 'Sammy' } }));
+    await waitFor(() => expect(button('Save profile')).not.toHaveAttribute('aria-busy'));
+    expect(screen.getByText('Sammy', { selector: 'main strong' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Sammy Lee');
+    expect(status()).not.toHaveTextContent('Profile saved.');
+  });
+});
+
+describe('Answers that arrive late', () => {
+  const picture = reply(200, { account: { ...sam, pictureUrl: '/uploads/new.webp' } });
+  const samLeaves = async (answers) => {
+    answers['GET /api/account'] = notLoggedIn;
+    await userEvent.click(button('Log out'));
+    await heading('Log in');
+  };
+  const annLogsIn = async (answers) => {
+    answers['POST /api/account/login'] = annLoggedIn;
+    answers['GET /api/account'] = annLoggedIn;
+    await logInAsSam();
+    await screen.findAllByText('Ann');
+  };
+
+  test.each([
+    ['picture', 'PUT /api/account/picture', savePicture],
+    ['name', 'PATCH /api/account', () => saveName('Sammy')],
+  ])('a %s saved after logging out does not bring the person back', async (_, request, save) => {
+    const late = lateAnswer();
+    const { answers } = await openSettings({
+      [request]: late.answer,
+      'POST /api/account/logout': reply(204),
+    });
+    await save();
+    await samLeaves(answers);
+    await late.arrive(picture);
+    await act(async () => {});
+    expect(await heading('Log in')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['a save', picture],
+    ['a refusal', notLoggedIn],
+  ])('%s from the previous login does not touch the next person', async (_, result) => {
+    const late = lateAnswer();
+    const { answers, queryClient } = await openSettings({
+      'PUT /api/account/picture': late.answer,
+      'POST /api/account/logout': reply(204),
+    });
+    await savePicture();
+    await samLeaves(answers);
+    await annLogsIn(answers);
+    queryClient.setQueryData(['notes'], ["Ann's"]);
+    await late.arrive(result);
+    // Time for a wrong change to show.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(await heading('Hello, Ann')).toBeInTheDocument();
+    expect(queryClient.getQueryData(['notes'])).toEqual(["Ann's"]);
+  });
+
+  test("an answer for someone else's account clears the previous person's data", async () => {
+    const { queryClient } = await openSettings({ 'PUT /api/account/picture': annLoggedIn });
+    queryClient.setQueryData(['notes'], ["Sam's"]);
+    await savePicture();
+    await screen.findAllByText('Ann');
+    expect(queryClient.getQueryData(['notes'])).toBeUndefined();
+  });
+
+  test('a picture answer does not put an older name back', async () => {
+    const late = lateAnswer();
+    await openSettings({
+      'PUT /api/account/picture': late.answer,
+      'PATCH /api/account': reply(200, { account: { ...sam, displayName: 'Sammy' } }),
+    });
+    await savePicture();
+    await saveName('Sammy');
+    await expectStatus('Profile saved.');
+    await late.arrive(picture);
+    await expectStatus('Picture saved.');
+    expect(screen.getByText('Sammy', { selector: 'main strong' })).toBeInTheDocument();
+    expect(document.querySelector('main img')).toHaveAttribute('src', '/uploads/new.webp');
+  });
+
+  test('a name answer does not put an older picture back', async () => {
+    const late = lateAnswer();
+    await openSettings({
+      'PATCH /api/account': late.answer,
+      'PUT /api/account/picture': picture,
+    });
+    await saveName('Sammy');
+    await savePicture();
+    await expectStatus('Picture saved.');
+    await late.arrive(reply(200, { account: { ...sam, displayName: 'Sammy' } }));
+    expect(await screen.findByText('Sammy', { selector: 'main strong' })).toBeInTheDocument();
+    expect(document.querySelector('main img')).toHaveAttribute('src', '/uploads/new.webp');
+  });
+
+  async function deleteWhileTabCheckFails() {
+    const late = lateAnswer();
+    const app = await openSettings({ 'DELETE /api/account': late.answer });
+    await userEvent.click(button('Delete account'));
+    await userEvent.type(screen.getByLabelText('Your display name'), 'Sam{Enter}');
+    app.answers['GET /api/account'] = notLoggedIn;
+    showTabAgain();
+    await heading('Log in');
+    await expectStatus(loggedOut);
+    return { ...app, late };
+  }
+
+  test('login says the account was deleted, even if a check answered first', async () => {
+    const { late, requests } = await deleteWhileTabCheckFails();
+    await late.arrive(reply(204));
+    await expectStatus('Your account has been deleted.');
+
+    // A later check finds nobody either, and has nothing new to say.
+    const before = requests.length;
+    showTabAgain();
+    await waitFor(() => expect(requests).toHaveLength(before + 1));
+    await act(async () => {});
+    await expectStatus('Your account has been deleted.');
+  });
+
+  test('a delete that is refused late does not log out the next person', async () => {
+    const { late, answers } = await deleteWhileTabCheckFails();
+    await annLogsIn(answers);
+    await late.arrive(notLoggedIn);
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.getAllByText('Ann').length).toBeGreaterThan(0);
+  });
+
+  test('after a late log out answer the server is asked who is logged in', async () => {
+    const late = lateAnswer();
+    const { answers, requests } = await openSettings({ 'POST /api/account/logout': late.answer });
+    await userEvent.click(button('Log out'));
+    answers['GET /api/account'] = notLoggedIn;
+    showTabAgain();
+    await heading('Log in');
+    await annLogsIn(answers);
+    const before = requests.length;
+    await late.arrive(reply(204));
+    await waitFor(() => expect(requests).toHaveLength(before + 1));
+    await act(async () => {});
+    expect(screen.getAllByText('Ann').length).toBeGreaterThan(0);
+  });
+
+  test('a cancelled account check does not clear anything', async () => {
+    const late = lateAnswer();
+    const { answers, queryClient, requests } = await openSettings();
+    queryClient.setQueryData(['notes'], ["Sam's"]);
+    answers['GET /api/account'] = late.answer;
+    showTabAgain();
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await act(() => queryClient.cancelQueries({ queryKey: ['account'] }));
+    await late.arrive(notLoggedIn);
+    expect(queryClient.getQueryData(['notes'])).toEqual(["Sam's"]);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
   });
 });
 
@@ -334,7 +574,7 @@ describe('Password', () => {
     await userEvent.type(screen.getByLabelText('Current password'), 'long enough');
     await userEvent.type(screen.getByLabelText('New password'), 'even longer');
     await userEvent.click(button('Change password'));
-    await waitFor(() => expect(status()).toHaveTextContent('Password changed.'));
+    await expectStatus('Password changed.');
     expect(requests.find(({ method }) => method === 'PUT').body).toEqual({
       currentPassword: 'long enough',
       newPassword: 'even longer',
@@ -406,7 +646,7 @@ describe('Deleting the account', () => {
     answers['GET /api/account'] = notLoggedIn;
     answer(reply(204));
     await heading('Log in');
-    expect(status()).toHaveTextContent('Your account has been deleted.');
+    await expectStatus('Your account has been deleted.');
   });
 
   test('a wrong password is shown in the dialog', async () => {

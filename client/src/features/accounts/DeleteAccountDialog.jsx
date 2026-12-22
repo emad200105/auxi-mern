@@ -17,8 +17,8 @@ export function DeleteAccountDialog({ account, onClose }) {
   const form = useForm({
     initialValues: account.hasPassword ? { displayName: '', password: '' } : { displayName: '' },
     send: async (values) => {
-      await api('/account', { method: 'DELETE', body: values });
-      await leaveAccount(queryClient, 'Your account has been deleted.');
+      await api('/account', { method: 'DELETE', body: values, changesLogin: true });
+      await leaveAccount(queryClient, account, 'Your account has been deleted.');
     },
   });
   const nameMatches = tidyName(form.values.displayName) === account.displayName;

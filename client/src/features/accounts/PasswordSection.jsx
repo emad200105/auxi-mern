@@ -5,7 +5,7 @@ import { Panel } from '../../components/Panel.jsx';
 import { PasswordField } from '../../components/PasswordField.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
-import { accountKey } from './accountCache.js';
+import { checkAccount } from './accountCache.js';
 import { HiddenUsername } from './HiddenUsername.jsx';
 
 const empty = { currentPassword: '', newPassword: '' };
@@ -15,11 +15,14 @@ function PasswordForm({ email }) {
   const form = useForm({
     initialValues: empty,
     send: async (values) => {
-      await api('/account/password', { method: 'PUT', body: values });
+      await api('/account/password', { method: 'PUT', body: values, changesLogin: true });
       // The server renewed the login, so a check sent just before may wrongly say
       // that nobody is logged in.
-      queryClient.invalidateQueries({ queryKey: accountKey });
-      return empty;
+      checkAccount(queryClient);
+      return {
+        values: empty,
+        done: 'Password changed. Your other devices have been logged out.',
+      };
     },
   });
 
@@ -37,10 +40,7 @@ function PasswordForm({ email }) {
         hint="At least 8 characters."
         autoComplete="new-password"
       />
-      <FormResult
-        result={form.result}
-        done="Password changed. Your other devices have been logged out."
-      />
+      <FormResult result={form.result} />
       <Button type="submit" busy={form.busy}>
         Change password
       </Button>

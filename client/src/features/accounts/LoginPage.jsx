@@ -9,24 +9,30 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
-import { saveAccount } from './accountCache.js';
+import { startSession } from './accountCache.js';
+import { useAccount } from './useAccount.js';
 import { WelcomeLayout } from './WelcomeLayout.jsx';
 
 export function LoginPage() {
   usePageTitle('Log in');
   const queryClient = useQueryClient();
   const { state } = useLocation();
+  const { notice } = useAccount();
   const form = useForm({
     initialValues: { email: '', password: '' },
     send: async (values) => {
-      const { account } = await api('/account/login', { method: 'POST', body: values });
-      await saveAccount(queryClient, account);
+      const { account } = await api('/account/login', {
+        method: 'POST',
+        body: values,
+        changesLogin: true,
+      });
+      await startSession(queryClient, account);
     },
   });
 
   return (
     <WelcomeLayout title="Log in">
-      {state?.notice && <StatusMessage kind="notice">{state.notice}</StatusMessage>}
+      {notice && <StatusMessage kind="notice">{notice}</StatusMessage>}
       <form {...form.formProps} className="flex flex-col gap-5">
         <Field {...form.fieldProps('email')} label="Email" type="email" autoComplete="username" />
         <PasswordField {...form.fieldProps('password')} autoComplete="current-password" />

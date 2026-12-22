@@ -2,15 +2,17 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
 // What every form that saves to the server has in common. `send(values)` does the
-// request. It may return the values the form should show once they are saved.
+// request. It may return { done, values }: a text that says it worked, and the values
+// the form should show from then on.
 export function useForm({ initialValues, send }) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
-  // The last attempt: { done: true }, or { message } if it failed. The message is
+  // The last attempt: { done } if it worked, or { message } if it failed. The message is
   // null when the errors are shown at the fields.
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const formRef = useRef(null);
+  const editedWhileBusy = useRef(false);
   const { mutateAsync } = useMutation({ mutationFn: send });
 
   // Runs after each attempt, not while typing.
@@ -24,11 +26,14 @@ export function useForm({ initialValues, send }) {
     setBusy(true);
     setResult(null);
     setErrors({});
+    editedWhileBusy.current = false;
     try {
-      const saved = await mutateAsync(values);
-      // Leaves alone what was typed while the request was running.
-      if (saved) setValues((current) => (current === values ? saved : current));
-      setResult({ done: true });
+      const { done, values: nextValues } = (await mutateAsync(values)) ?? {};
+      // What was typed meanwhile is not saved, so it stays and is not called saved.
+      if (!editedWhileBusy.current) {
+        if (nextValues) setValues(nextValues);
+        setResult({ done });
+      }
     } catch (error) {
       const fieldErrors = Object.entries(error.fields ?? {}).filter(([name]) => name in values);
       setErrors(Object.fromEntries(fieldErrors));
@@ -39,6 +44,7 @@ export function useForm({ initialValues, send }) {
   }
 
   function change({ target: { name, value } }) {
+    editedWhileBusy.current = true;
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
     // "Saved" is no longer true once something is edited.

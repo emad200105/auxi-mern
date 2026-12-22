@@ -4,13 +4,13 @@ import { useAccount } from './useAccount.js';
 
 // Around every page that needs a login.
 export function RequireAccount() {
-  const { account, notice, onPurpose } = useAccount();
+  const { account, onPurpose } = useAccount();
   const { pathname, search, hash } = useLocation();
 
   if (!account) {
     // Whoever logs in after someone left on purpose starts at Home.
     const from = onPurpose ? undefined : pathname + search + hash;
-    return <Navigate to="/login" replace state={{ from, notice }} />;
+    return <Navigate to="/login" replace state={{ from }} />;
   }
 
   return (

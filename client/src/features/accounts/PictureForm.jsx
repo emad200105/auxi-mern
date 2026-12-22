@@ -4,8 +4,9 @@ import { Avatar } from '../../components/Avatar.jsx';
 import { Button } from '../../components/Button.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { api } from '../../lib/api.js';
-import { saveAccount } from './accountCache.js';
+import { updateAccount } from './accountCache.js';
 import { acceptedPictures, pictureProblem, readPreview } from './pictureFile.js';
+import { RemovePictureDialog } from './RemovePictureDialog.jsx';
 
 export function PictureForm({ account }) {
   const queryClient = useQueryClient();
@@ -14,11 +15,14 @@ export function PictureForm({ account }) {
   // A chosen picture that is not saved yet: { file, preview }.
   const [chosen, setChosen] = useState(null);
   const [result, setResult] = useState(null);
+  const [askingToRemove, setAskingToRemove] = useState(false);
 
-  const change = useMutation({
-    mutationFn: async (request) => {
-      const { account: saved } = await api('/account/picture', request);
-      await saveAccount(queryClient, saved);
+  const upload = useMutation({
+    mutationFn: async (file) => {
+      const body = new FormData();
+      body.append('picture', file);
+      const { account: saved } = await api('/account/picture', { method: 'PUT', body });
+      await updateAccount(queryClient, saved, ['pictureUrl']);
     },
   });
 
@@ -41,7 +45,7 @@ export function PictureForm({ account }) {
 
   // The pressed button goes away once it is done, so the focus needs a new place.
   // Waits for isPending, because a disabled button cannot take the focus.
-  const isDone = Boolean(result?.done) && !change.isPending;
+  const isDone = Boolean(result?.done) && !upload.isPending;
   useEffect(() => {
     if (isDone) chooseRef.current.focus();
   }, [isDone]);
@@ -52,21 +56,20 @@ export function PictureForm({ account }) {
     chooseRef.current.focus();
   }
 
-  function send(request, done) {
+  function save() {
     setResult(null);
-    change.mutate(request, {
+    upload.mutate(chosen.file, {
       onSuccess: () => {
         setChosen(null);
-        setResult({ done });
+        setResult({ done: 'Picture saved.' });
       },
       onError: (error) => setResult({ message: error.message }),
     });
   }
 
-  function save() {
-    const body = new FormData();
-    body.append('picture', chosen.file);
-    send({ method: 'PUT', body }, 'Picture saved.');
+  function askToRemove() {
+    setResult(null);
+    setAskingToRemove(true);
   }
 
   return (
@@ -93,36 +96,41 @@ export function PictureForm({ account }) {
           />
           <div className="flex flex-wrap gap-2.5">
             {chosen && (
-              <Button autoFocus busy={change.isPending} onClick={save}>
+              <Button autoFocus busy={upload.isPending} onClick={save}>
                 Save picture
               </Button>
             )}
             <Button
               ref={chooseRef}
               variant="plain"
-              disabled={change.isPending}
+              disabled={upload.isPending}
               onClick={() => inputRef.current.click()}
             >
               Choose picture
             </Button>
             {chosen && (
-              <Button variant="plain" disabled={change.isPending} onClick={cancel}>
+              <Button variant="plain" disabled={upload.isPending} onClick={cancel}>
                 Cancel
               </Button>
             )}
             {!chosen && account.pictureUrl && (
-              <Button
-                variant="plain"
-                busy={change.isPending}
-                onClick={() => send({ method: 'DELETE' }, 'Picture removed.')}
-              >
+              <Button variant="plain" onClick={askToRemove}>
                 Remove picture
               </Button>
             )}
           </div>
         </div>
       </div>
-      <FormResult result={result} done={result?.done} />
+      <FormResult result={result} />
+      {askingToRemove && (
+        <RemovePictureDialog
+          onClose={() => setAskingToRemove(false)}
+          onRemoved={() => {
+            setAskingToRemove(false);
+            setResult({ done: 'Picture removed.' });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function SettingsPage() {
         </div>
         <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-5.5">
           <PasswordSection account={account} />
-          <LogOutSection />
+          <LogOutSection account={account} />
           <DeleteAccountSection account={account} />
         </div>
       </div>

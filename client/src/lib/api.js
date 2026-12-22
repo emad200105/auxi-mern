@@ -25,21 +25,45 @@ function toRequest(method, body) {
   };
 }
 
+// Every request belongs to the login that was current when it was sent.
+let login = new AbortController();
+
+// Called when that login is over. Whatever is still on its way is cancelled, so a
+// late answer or error can never reach the next person's screen.
+export function cancelRequests() {
+  login.abort();
+  login = new AbortController();
+}
+
 // Gives the server's answer, or null if it is empty. Throws an ApiError.
-export async function api(path, { method = 'GET', body } = {}) {
+// `changesLogin` is for requests that begin, renew or end a login: their success still
+// counts after the login they were sent from is over. Their failure does not.
+export async function api(path, { method = 'GET', body, changesLogin = false } = {}) {
+  const { signal } = login;
+  const request = toRequest(method, body);
+  if (!changesLogin) request.signal = signal;
+
   let response;
   let data = null;
+  let failure = null;
   try {
-    response = await fetch(`/api${path}`, toRequest(method, body));
+    response = await fetch(`/api${path}`, request);
     if (response.status !== 204) data = await response.json();
   } catch {
     // Either there was no answer, or it was not JSON. Auxi always sends JSON, so
     // the answer then came from something in front of it, such as a proxy.
-    throw unreachable(response?.status);
+    failure = unreachable(response?.status);
   }
-  if (!response.ok) {
-    if (!data?.error) throw unreachable(response.status);
-    throw new ApiError({ status: response.status, ...data.error });
+  if (!failure && !response.ok) {
+    failure = data?.error
+      ? new ApiError({ status: response.status, ...data.error })
+      : unreachable(response.status);
   }
+
+  if (signal.aborted && (failure || !changesLogin)) {
+    // Nobody sees this: the page that asked is gone.
+    throw new ApiError({ code: 'cancelled', message: 'You are no longer logged in.' });
+  }
+  if (failure) throw failure;
   return data;
 }

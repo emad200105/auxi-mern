@@ -8,7 +8,7 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
-import { saveAccount } from './accountCache.js';
+import { startSession } from './accountCache.js';
 import { WelcomeLayout } from './WelcomeLayout.jsx';
 
 export function RegisterPage() {
@@ -19,9 +19,12 @@ export function RegisterPage() {
     initialValues: { email: '', displayName: '', password: '' },
     send: async (values) => {
       const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-      const body = { ...values, timeZone };
-      const { account } = await api('/account/register', { method: 'POST', body });
-      await saveAccount(queryClient, account);
+      const { account } = await api('/account/register', {
+        method: 'POST',
+        body: { ...values, timeZone },
+        changesLogin: true,
+      });
+      await startSession(queryClient, account);
     },
   });
 
