@@ -110,6 +110,46 @@ describe('registering', () => {
     expect(await User.countDocuments()).toBe(0);
   });
 
+  test.each([
+    ['a Bengali name', '\u09B0\u200D\u09CD\u09AF\u09BE\u09AC'],
+    ['a Persian name', '\u0639\u0644\u06CC\u200C\u0631\u0636\u0627'],
+    ['a family emoji', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'],
+    ['an emoji with a variation selector', 'Sam \u2764\uFE0F\u200D\u{1F525}'],
+  ])('allows joiners inside %s', async (_, name) => {
+    const res = await register({ displayName: name });
+
+    expect(res.status).toBe(201);
+    expect(res.body.account.displayName).toBe(name);
+  });
+
+  test.each([
+    '\u200DSam',
+    'Sam\u200C',
+    ' \u200CSam',
+    'Sam\u200D One',
+    'Sam \u200DOne',
+    'Sa\u200D\u200Dm',
+    '\u200D\u200D\u200D',
+  ])('refuses a joiner that is not between visible characters: %j', async (name) => {
+    const res = await register({ displayName: name });
+
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.error.fields)).toEqual(['displayName']);
+  });
+
+  test.each([
+    ['SamOne', 'Sam\u200DOne'],
+    ['Sam\u200COne', 'samone'],
+    ['Sam', 'Sam\uFE0F'],
+  ])('%j and %j count as the same name', async (first, second) => {
+    await register({ displayName: first });
+
+    const res = await register({ email: 'other@example.com', displayName: second });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('name_taken');
+  });
+
   test('counts and compares names with accents the same however they were typed', async () => {
     const res = await register({ displayName: 'e\u0301'.repeat(24) });
     const again = await register({ email: 'other@example.com', displayName: '\u00C9'.repeat(24) });

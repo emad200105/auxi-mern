@@ -3,6 +3,7 @@ import { MongoStore } from 'connect-mongo';
 import session from 'express-session';
 
 const cookieName = 'auxi.sid';
+const collectionName = 'sessions';
 const thirtyDays = 30 * 24 * 60 * 60 * 1000;
 
 export function sessionMiddleware({ config, mongoClient }) {
@@ -22,7 +23,7 @@ export function sessionMiddleware({ config, mongoClient }) {
     },
     store: MongoStore.create({
       client: mongoClient,
-      collectionName: 'sessions',
+      collectionName,
       // Stored as objects, so a user's sessions can be found by userId.
       stringify: false,
     }),
@@ -40,4 +41,12 @@ export async function logOut(req, res) {
   const { path, httpOnly, sameSite, secure } = req.session.cookie;
   await promisify(req.session.destroy).call(req.session);
   res.clearCookie(cookieName, { path, httpOnly, sameSite, secure });
+}
+
+// Logs the user out everywhere.
+export async function endSessions(mongoClient, userId) {
+  await mongoClient
+    .db()
+    .collection(collectionName)
+    .deleteMany({ 'session.userId': String(userId) });
 }

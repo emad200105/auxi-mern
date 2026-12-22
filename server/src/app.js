@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { accountRoutes } from './features/accounts/accounts.routes.js';
 import { errorHandler, notFound } from './shared/errors.js';
+import { createPictureStore } from './shared/pictures.js';
 import { sameOrigin } from './shared/sameOrigin.js';
 import { sessionMiddleware } from './shared/session.js';
 
@@ -18,6 +19,8 @@ export function createApp({
   const app = express();
   app.locals.config = config;
   app.locals.findUser = findUser;
+  app.locals.mongoClient = mongoClient;
+  app.locals.pictures = createPictureStore(config);
 
   // Render puts one proxy in front of the server; without this every visitor
   // would seem to come from the proxy's address.
@@ -32,6 +35,16 @@ export function createApp({
   app.use('/api/account', accountRoutes());
   extraRoutes?.(app);
   app.use('/api', notFound);
+
+  // A picture never changes under its name, so browsers may keep it. A missing one
+  // must not fall through to the website below.
+  const uploads = express.static(config.uploadDir, {
+    immutable: true,
+    maxAge: '1y',
+    index: false,
+    redirect: false,
+  });
+  app.use('/uploads', uploads, notFound);
 
   if (config.isProduction) {
     app.use(express.static(clientDir));

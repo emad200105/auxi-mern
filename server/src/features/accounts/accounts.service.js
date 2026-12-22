@@ -21,13 +21,22 @@ function takenError(error) {
   return new AppError(409, 'name_taken', message, { displayName: message });
 }
 
+// Names that look the same must give the same key: capitals and invisible
+// characters, such as joiners, do not count.
+function toNameKey(displayName) {
+  return displayName
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .normalize('NFC')
+    .toLowerCase();
+}
+
 export async function register({ email, displayName, password, timeZone }) {
   const passwordHash = await argon2.hash(password);
   try {
     return await User.create({
       email,
       displayName,
-      displayNameKey: displayName.toLowerCase(),
+      displayNameKey: toNameKey(displayName),
       passwordHash,
       timeZone,
     });
@@ -49,6 +58,63 @@ export async function findUser(userId) {
   if (!mongoose.isObjectIdOrHexString(userId)) return null;
   // The hash is needed to tell the owner whether they have a password.
   return User.findById(userId).select('+passwordHash');
+}
+
+export async function updateSettings(user, { displayName, timeZone }) {
+  if (!displayName && !timeZone) {
+    throw new AppError(400, 'invalid_input', 'There is nothing to change.');
+  }
+  if (displayName) user.set({ displayName, displayNameKey: toNameKey(displayName) });
+  if (timeZone) user.timeZone = timeZone;
+  try {
+    await user.save();
+  } catch (error) {
+    throw error.code === duplicateKey ? takenError(error) : error;
+  }
+}
+
+export async function changePassword(user, { currentPassword, newPassword }) {
+  if (!user.passwordHash) {
+    throw new AppError(400, 'no_password', 'This account has no password.');
+  }
+  if (!(await argon2.verify(user.passwordHash, currentPassword))) {
+    const message = 'That is not your current password.';
+    throw new AppError(400, 'wrong_password', message, { currentPassword: message });
+  }
+  user.passwordHash = await argon2.hash(newPassword);
+  await user.save();
+}
+
+// A file left behind does no harm, so failing to delete it is only logged.
+async function discardFile(pictures, key) {
+  if (!key) return;
+  try {
+    await pictures.remove(key);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+export async function setPicture(user, buffer, pictures) {
+  const picture = await pictures.save(buffer);
+  let previous;
+  try {
+    // Gives the account as it was, so with two uploads at once each removes the
+    // file it really replaced.
+    previous = await User.findByIdAndUpdate(user._id, { picture });
+  } catch (error) {
+    await discardFile(pictures, picture.key);
+    throw error;
+  }
+  // No previous account means it was deleted meanwhile, so nothing uses the file.
+  await discardFile(pictures, previous ? previous.picture?.key : picture.key);
+  user.picture = picture;
+}
+
+export async function removePicture(user, pictures) {
+  const previous = await User.findByIdAndUpdate(user._id, { $unset: { picture: 1 } });
+  await discardFile(pictures, previous?.picture?.key);
+  user.picture = undefined;
 }
 
 // The only shape in which an account leaves the server.

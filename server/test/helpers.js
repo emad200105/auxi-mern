@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
@@ -17,6 +20,7 @@ export async function startTestApp({
     ...loadConfig({ NODE_ENV: 'test', MONGO_URL: mongoUrl, SESSION_SECRET: 'test-secret' }),
     // Only the tests about limits want them.
     attemptLimits: false,
+    uploadDir: await mkdtemp(path.join(tmpdir(), 'auxi-test-')),
     ...overrides,
   };
 
@@ -38,6 +42,7 @@ export async function startTestApp({
   async function close() {
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
+    await rm(config.uploadDir, { recursive: true, force: true });
   }
 
   return { app, config, mongoClient, close, clear };

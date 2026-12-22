@@ -1,15 +1,26 @@
 import { Router } from 'express';
-import { attemptLimit } from '../../shared/limits.js';
+import { accountAndAddressLimits, attemptLimit } from '../../shared/limits.js';
+import { readPicture } from '../../shared/pictures.js';
 import { requireUser } from '../../shared/requireUser.js';
-import { logIn, logOut } from '../../shared/session.js';
+import { endSessions, logIn, logOut } from '../../shared/session.js';
 import { validateBody } from '../../shared/validate.js';
 import {
   loginSchema,
   maxEmailLength,
   normalizeEmail,
+  passwordSchema,
   registerSchema,
+  settingsSchema,
 } from './accounts.schemas.js';
-import { checkLogin, register, toOwnAccount } from './accounts.service.js';
+import {
+  changePassword,
+  checkLogin,
+  register,
+  removePicture,
+  setPicture,
+  toOwnAccount,
+  updateSettings,
+} from './accounts.service.js';
 
 const minute = 60 * 1000;
 
@@ -29,6 +40,9 @@ export function accountRoutes() {
     attemptLimit({ windowMs: 15 * minute, max: 50 }),
     attemptLimit({ windowMs: 15 * minute, max: 10, key: emailKey }),
   ];
+
+  const passwordLimits = accountAndAddressLimits({ windowMs: 15 * minute, max: 10 });
+  const pictureLimits = accountAndAddressLimits({ windowMs: 60 * minute, max: 20 });
 
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -53,6 +67,36 @@ export function accountRoutes() {
   });
 
   router.get('/', requireUser, (req, res) => {
+    res.json({ account: toOwnAccount(req.user) });
+  });
+
+  router.patch('/', requireUser, validateBody(settingsSchema), async (req, res) => {
+    await updateSettings(req.user, req.body);
+    res.json({ account: toOwnAccount(req.user) });
+  });
+
+  router.put(
+    '/password',
+    requireUser,
+    passwordLimits,
+    validateBody(passwordSchema),
+    async (req, res) => {
+      await changePassword(req.user, req.body);
+      // Ends every session, then starts a fresh one for this device.
+      await endSessions(req.app.locals.mongoClient, req.user._id);
+      await logIn(req, req.user._id);
+      res.status(204).end();
+    },
+  );
+
+  // The login and the limits come first, so a refused upload is never read.
+  router.put('/picture', requireUser, pictureLimits, readPicture('picture'), async (req, res) => {
+    await setPicture(req.user, req.picture, req.app.locals.pictures);
+    res.json({ account: toOwnAccount(req.user) });
+  });
+
+  router.delete('/picture', requireUser, async (req, res) => {
+    await removePicture(req.user, req.app.locals.pictures);
     res.json({ account: toOwnAccount(req.user) });
   });
 

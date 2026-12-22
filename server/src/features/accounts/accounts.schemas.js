@@ -21,8 +21,13 @@ const longEmail = `Use at most ${maxEmailLength} characters.`;
 const longPassword = 'Use at most 128 characters.';
 
 // Control characters, invisible formatting characters, line breaks and lone halves
-// of a character pair.
-const noHiddenCharacters = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]*$/u;
+// of a character pair. The joiners U+200C and U+200D are let through here, as some
+// names and emoji need them.
+const noHiddenCharacters = /^(?:[\u200C\u200D]|[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}])*$/u;
+// A joiner that does not have a visible character on both sides. A variation
+// selector before it belongs to the character it follows.
+const strayJoiner =
+  /(?<![^\s\p{Default_Ignorable_Code_Point}\u2800]|\p{Variation_Selector})[\u200C\u200D]|[\u200C\u200D](?![^\s\p{Default_Ignorable_Code_Point}\u2800])/u;
 // At least one character that shows. Some, such as the Hangul filler and the empty
 // Braille pattern (U+2800), count as letters or symbols but look blank.
 const somethingVisible = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;
@@ -38,15 +43,18 @@ const displayName = z
       .string()
       .min(3, 'Use at least 3 characters.')
       .max(24, 'Use at most 24 characters.')
-      .regex(somethingVisible, 'Use at least one letter, number or symbol you can see.'),
+      .regex(somethingVisible, 'Use at least one letter, number or symbol you can see.')
+      .refine((name) => !strayJoiner.test(name), 'Remove any invisible characters.'),
   );
+
+const newPassword = password.min(8, 'Use at least 8 characters.').max(128, longPassword);
 
 export const registerSchema = z.object({
   email: email.pipe(
     z.email('Enter a valid email address.').max(maxEmailLength, longEmail),
   ),
   displayName,
-  password: password.min(8, 'Use at least 8 characters.').max(128, longPassword),
+  password: newPassword,
   timeZone: z.string().refine(isTimeZone).catch('UTC'),
 });
 
@@ -56,4 +64,21 @@ export const loginSchema = z.object({
     z.string().min(1, 'Enter your email address.').max(maxEmailLength, longEmail),
   ),
   password: password.min(1, 'Enter your password.').max(128, longPassword),
+});
+
+export const settingsSchema = z.object({
+  displayName: displayName.optional(),
+  // Unlike registering, the person chose it here, so a wrong one is not replaced.
+  timeZone: z
+    .string('Choose a time zone.')
+    .refine(isTimeZone, 'Choose a time zone.')
+    .optional(),
+});
+
+export const passwordSchema = z.object({
+  currentPassword: z
+    .string('Enter your current password.')
+    .min(1, 'Enter your current password.')
+    .max(128, longPassword),
+  newPassword,
 });
