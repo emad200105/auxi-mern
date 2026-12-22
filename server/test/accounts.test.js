@@ -145,6 +145,12 @@ describe('registering', () => {
     ['Sam\u200COne', 'samone'],
     ['Sam', 'Sam\uFE0F'],
     ['Sam', '\u200DSam\u200C'],
+    // Hidden characters beside a space must not leave a spare space behind.
+    ['Sam', '\u200D Sam'],
+    ['Sam', 'Sam \u200C'],
+    ['Sam One', 'Sam \u200D One'],
+    ['Sam', 'Sam \u3164'],
+    ['Sam', 'Sam\u2800'],
   ])('%j and %j count as the same name', async (first, second) => {
     await register({ displayName: first });
 

@@ -36,12 +36,15 @@ async function tidyUp(task) {
   }
 }
 
-// Names that look the same must give the same key: capitals and invisible
-// characters, such as joiners, do not count.
+// Names that look the same must give the same key: capitals and characters that
+// do not show, such as joiners, do not count. Spaces are tidied last, because
+// removing a hidden character can leave a spare one behind.
 function toNameKey(displayName) {
   return displayName
-    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, '')
     .normalize('NFC')
+    .trim()
+    .replace(/\s+/g, ' ')
     .toLowerCase();
 }
 
