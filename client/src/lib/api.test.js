@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { failure, fakeServer, offline, reply } from '../../test/fakeServer.js';
+import { failure, fakeServer, notLoggedIn, offline, reply } from '../../test/fakeServer.js';
 import { api, ApiError } from './api.js';
 
 const unreachable = {
@@ -24,6 +24,15 @@ test('a refusal keeps the code, message and field messages', async () => {
   const error = await api('/account', { method: 'PATCH', body: {} }).catch((e) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ status: 409, code: 'name_taken', message: 'Taken', fields });
+});
+
+test('being refused for not being logged in gets a neutral message', async () => {
+  fakeServer({ 'GET /api/account': notLoggedIn });
+  await expect(api('/account')).rejects.toMatchObject({
+    status: 401,
+    code: 'not_logged_in',
+    message: 'That did not work. Please try again.',
+  });
 });
 
 test('no connection is reported as offline', async () => {

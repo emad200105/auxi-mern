@@ -186,9 +186,10 @@ client/src/
   components/           shared buttons, forms, cards, dialogs
   layout/               side menu and bottom bar
 server/src/
-  features/<feature>/   routes, logic, data model and tests for one feature
+  features/<feature>/   routes, logic and data model for one feature
   shared/               login check, errors, pictures, points
   app.js  sockets.js  index.js
+server/test/            API tests
 e2e/                    browser tests
 ```
 

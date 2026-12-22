@@ -25,6 +25,14 @@ function toRequest(method, body) {
   };
 }
 
+function refused(status, error) {
+  const failure = new ApiError({ status, ...error });
+  // The login may have been renewed since this was sent, so do not ask to log in: the
+  // account check that follows (see queryClient.js) finds out whether that is needed.
+  if (failure.code === 'not_logged_in') failure.message = 'That did not work. Please try again.';
+  return failure;
+}
+
 // Every request belongs to the login that was current when it was sent.
 let login = new AbortController();
 
@@ -55,9 +63,7 @@ export async function api(path, { method = 'GET', body, changesLogin = false } =
     failure = unreachable(response?.status);
   }
   if (!failure && !response.ok) {
-    failure = data?.error
-      ? new ApiError({ status: response.status, ...data.error })
-      : unreachable(response.status);
+    failure = data?.error ? refused(response.status, data.error) : unreachable(response.status);
   }
 
   if (signal.aborted && (failure || !changesLogin)) {

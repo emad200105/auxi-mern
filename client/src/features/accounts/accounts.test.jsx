@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
@@ -10,8 +10,9 @@ import {
   reply,
   sam,
 } from '../../../test/fakeServer.js';
-import { ApiError } from '../../lib/api.js';
+import { api, ApiError } from '../../lib/api.js';
 import { renderApp } from '../../../test/renderApp.jsx';
+import { useAccount } from './useAccount.js';
 
 const unreachable = 'Could not reach Auxi. Check your connection and try again.';
 const loggedOut = "You've been logged out. Log in to carry on.";
@@ -32,9 +33,9 @@ async function openLogin(answers) {
   return { ...server, ...app };
 }
 
-async function openSettings(answers, account = sam) {
+async function openSettings(answers, account = sam, extra) {
   const server = fakeServer({ 'GET /api/account': reply(200, { account }), ...answers });
-  const app = renderApp('/settings');
+  const app = renderApp('/settings', extra);
   await heading('Settings');
   return { ...server, ...app };
 }
@@ -489,6 +490,37 @@ describe('Answers that arrive late', () => {
     expect(screen.getByLabelText('Display name')).toHaveValue('Sammy');
   });
 
+  test('data refused by mistake does not say to log in while the account is checked', async () => {
+    function Notes() {
+      const { account } = useAccount();
+      const { error } = useQuery({
+        queryKey: ['notes'],
+        queryFn: () => api('/notes'),
+        // Like a real page, which only opens once someone is logged in.
+        enabled: Boolean(account),
+      });
+      return error && <p>Notes: {error.message}</p>;
+    }
+    const notes = lateAnswer();
+    const check = lateAnswer();
+    const { answers, requests } = await openSettings(
+      { 'GET /api/notes': notes.answer },
+      sam,
+      <Notes />,
+    );
+    answers['GET /api/account'] = check.answer;
+    const before = requests.length;
+
+    await notes.arrive(notLoggedIn);
+    const message = 'Notes: That did not work. Please try again.';
+    expect(await screen.findByText(/^Notes:/)).toHaveTextContent(message);
+    expect(requests.slice(before).map(({ path }) => path)).toEqual(['/api/account']);
+
+    await check.arrive(samLoggedIn);
+    expect(screen.getByText(/^Notes:/)).toHaveTextContent(message);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  });
+
   test('many 401s at once lead to one account check', async () => {
     const check = lateAnswer();
     const { answers, requests, queryClient } = await openSettings();
@@ -527,6 +559,18 @@ describe('Answers that arrive late', () => {
     await savePicture();
     await screen.findAllByText('Ann');
     expect(queryClient.getQueryData(['notes'])).toBeUndefined();
+  });
+
+  test('text typed by one person is not shown to the next', async () => {
+    const { answers } = await openSettings();
+    await userEvent.type(screen.getByLabelText('Display name'), 'my');
+    expect(screen.getByLabelText('Display name')).toHaveValue('Sammy');
+
+    // Another tab logged in as Ann.
+    answers['GET /api/account'] = annLoggedIn;
+    showTabAgain();
+    await screen.findByText('Ann', { selector: 'main strong' });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Ann');
   });
 
   test('a picture answer does not put an older name back', async () => {

@@ -10,9 +10,10 @@ function newPerson() {
   return { email: `${id}@example.com`, displayName: `Sam ${id}`, password };
 }
 
-// Registers without the form and leaves the page logged in.
-async function registerDirectly(page, baseURL, person = newPerson()) {
-  const response = await page.request.post('/api/account/register', {
+// Registers without the form. With `page.request` the page is then logged in; the
+// `request` of a test has its own cookies, so the page stays logged out.
+async function registerDirectly(request, baseURL, person = newPerson()) {
+  const response = await request.post('/api/account/register', {
     headers: { Origin: baseURL },
     data: person,
   });
@@ -84,9 +85,7 @@ test('register, change name, log out, log in, delete account', async ({ page }) 
 });
 
 test('the whole login form works by keyboard', async ({ page, request, baseURL }) => {
-  const person = newPerson();
-  // `request` has its own cookies, so the page stays logged out.
-  await request.post('/api/account/register', { headers: { Origin: baseURL }, data: person });
+  const person = await registerDirectly(request, baseURL);
 
   await page.goto('/login');
   await expect(heading(page, 'Log in')).toBeVisible();
@@ -109,8 +108,7 @@ test('a logged-out visitor to Settings returns there after logging in', async ({
   request,
   baseURL,
 }) => {
-  const person = newPerson();
-  await request.post('/api/account/register', { headers: { Origin: baseURL }, data: person });
+  const person = await registerDirectly(request, baseURL);
 
   await page.goto('/settings');
   await expect(page).toHaveURL('/login');
@@ -120,7 +118,7 @@ test('a logged-out visitor to Settings returns there after logging in', async ({
 });
 
 test('Escape closes a dialog and returns the focus', async ({ page, baseURL }) => {
-  await registerDirectly(page, baseURL);
+  await registerDirectly(page.request, baseURL);
   await page.goto('/settings');
   const opener = page.getByRole('button', { name: 'Delete account' });
 
@@ -134,7 +132,7 @@ test('Escape closes a dialog and returns the focus', async ({ page, baseURL }) =
 });
 
 test('upload a profile picture and remove it', async ({ page, baseURL }) => {
-  await registerDirectly(page, baseURL);
+  await registerDirectly(page.request, baseURL);
   await page.goto('/settings');
 
   await choosePicture(page);
@@ -155,7 +153,7 @@ test('changing the password while a picture uploads keeps you logged in', async 
   page,
   baseURL,
 }) => {
-  await registerDirectly(page, baseURL);
+  await registerDirectly(page.request, baseURL);
   await page.goto('/settings');
 
   // The gate: the server's answer to the upload is held back until it is opened.
@@ -222,7 +220,7 @@ async function visitEveryScreen(page, baseURL, check) {
   await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
   await check('register with errors');
 
-  await registerDirectly(page, baseURL, person);
+  await registerDirectly(page.request, baseURL, person);
   await page.goto('/');
   await expect(heading(page, `Hello, ${person.displayName}`)).toBeVisible();
   await check('home');

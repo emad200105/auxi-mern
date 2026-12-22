@@ -5,10 +5,7 @@ export function createQueryClient() {
   // Any request can find out that the person is no longer logged in. It may also have
   // been sent just before the login was renewed, so only the account check decides.
   const onError = async (error) => {
-    if (error.code !== 'not_logged_in') return;
-    await checkAccount(queryClient);
-    // Only seen by someone who turned out to be logged in, or could not be checked.
-    error.message = 'That did not work. Please try again.';
+    if (error.code === 'not_logged_in') await checkAccount(queryClient);
   };
 
   const queryClient = new QueryClient({

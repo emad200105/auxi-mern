@@ -4,8 +4,8 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { App } from '../src/App.jsx';
 import { createQueryClient } from '../src/queryClient.js';
 
-// Opens the whole app. `address()` gives where the visitor is now.
-export function renderApp(startAddress) {
+// Opens the whole app, with `extra` beside it. `address()` gives where the visitor is now.
+export function renderApp(startAddress, extra) {
   const queryClient = createQueryClient();
   let location;
 
@@ -20,6 +20,7 @@ export function renderApp(startAddress) {
       <MemoryRouter initialEntries={[startAddress]}>
         <App />
         <Watcher />
+        {extra}
       </MemoryRouter>
     </QueryClientProvider>,
   );
