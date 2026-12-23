@@ -1,9 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { api } from '../../lib/api.js';
 import { Flashcard } from './Flashcard.jsx';
+import { isRating, ratingKey } from './rating.js';
 import { useReviewKeys } from './useReviewKeys.js';
 
 const choices = [
@@ -18,35 +19,34 @@ const readOut = 'wrap-anywhere whitespace-pre-wrap outline-none focus-visible:sh
 
 const goneCodes = ['not_due', 'not_found'];
 
-// One card. `onRated` is called when the choice is saved, `onGone` when the card turned
-// out to be rated or deleted somewhere else.
-export function ReviewCard({ card, onRated, onGone }) {
-  const [answerShown, setAnswerShown] = useState(false);
+// One card. `onRated` is called when the choice is saved, with what is needed to undo it
+// or with null if that is not possible. `onGone` is called when the card turned out to be
+// rated or deleted somewhere else.
+export function ReviewCard({ card, startWithAnswer = false, onRated, onGone }) {
+  const queryClient = useQueryClient();
+  const [answerShown, setAnswerShown] = useState(startWithAnswer);
   const questionRef = useRef(null);
   const answerRef = useRef(null);
-  // Set at once, so a second press in the same moment is ignored too.
-  const isSaving = useRef(false);
   const hasFailed = useRef(false);
 
   const rate = useMutation({
+    mutationKey: ratingKey,
     mutationFn: (choice) => api(`/cards/${card.id}/review`, { method: 'POST', body: { choice } }),
-    onSuccess: onRated,
+    onSuccess: ({ reviewCount }, choice) => {
+      const { label } = choices.find((item) => item.choice === choice);
+      onRated({ card, label, reviewCount });
+    },
     onError: (error) => {
       if (!goneCodes.includes(error.code)) hasFailed.current = true;
       // The server had saved the first try after all; only its answer got lost.
-      else if (error.code === 'not_due' && hasFailed.current) onRated();
+      else if (error.code === 'not_due' && hasFailed.current) onRated(null);
       else onGone();
-    },
-    onSettled: () => {
-      isSaving.current = false;
     },
   });
   const failed = rate.error && !goneCodes.includes(rate.error.code);
 
   function choose(choice) {
-    if (isSaving.current) return;
-    isSaving.current = true;
-    rate.mutate(choice);
+    if (!isRating(queryClient)) rate.mutate(choice);
   }
 
   useEffect(() => questionRef.current.focus(), []);

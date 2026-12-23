@@ -8,7 +8,7 @@ const comesBack = { again: '10 min', hard: '1 day', good: '3 days', easy: '8 day
 const card = (id) => ({ id, front: `Q${id}`, back: `A${id}`, deckName: 'HTTP', comesBack });
 const batch = (cards, { dueCount = cards.length, againInSeconds = null } = {}) =>
   reply(200, { cards, dueCount, againInSeconds });
-const saved = reply(204);
+const saved = reply(200, { reviewCount: 1 });
 
 // The same words are also in the page's live region, outside <main>.
 const inPage = (text) => screen.findByText(text, { selector: 'main *' });
@@ -293,4 +293,123 @@ test('a missed card comes back by itself', async () => {
   expect(screen.queryByText('Q1')).not.toBeInTheDocument();
   await act(() => vi.advanceTimersByTimeAsync(2_000));
   expect(await screen.findByText('Q1')).toBeInTheDocument();
+});
+
+describe('Undo', () => {
+  const twoCards = [batch([card(1), card(2)]), batch([])];
+  const rateOne = { 'POST /api/cards/1/review': saved, 'POST /api/cards/1/undo': reply(204) };
+  const undoButton = () => screen.queryByRole('button', { name: 'Undo' });
+
+  async function rateFirst(batches = twoCards, answers = rateOne) {
+    const app = await openReview(batches, answers);
+    await screen.findByText('Q1');
+    expect(undoButton()).not.toBeInTheDocument();
+    await userEvent.keyboard(' 3');
+    await screen.findByRole('button', { name: 'Undo' });
+    return app;
+  }
+
+  test('says what was chosen and brings the card back with its answer', async () => {
+    const { requests } = await rateFirst();
+    expect(await inPage('Rated Good.')).toBeInTheDocument();
+    expect(screen.getByText('1 left')).toBeInTheDocument();
+
+    await userEvent.click(button('Undo'));
+
+    expect(await screen.findByText('Q1')).toBeInTheDocument();
+    expect(screen.getByText('A1')).toHaveFocus();
+    expect(screen.getByText('2 left')).toBeInTheDocument();
+    expect(undoButton()).not.toBeInTheDocument();
+    expect(requests.at(-1)).toMatchObject({ path: '/api/cards/1/undo', body: { reviewCount: 1 } });
+  });
+
+  test('an undone card can be rated again, and counts once', async () => {
+    const { ratings } = await rateFirst([batch([card(1)]), batch([])]);
+    await userEvent.click(button('Undo'));
+    await screen.findByText('A1');
+
+    await userEvent.keyboard('1');
+
+    expect(await inPage('Done for now. You reviewed 1 card.')).toBeInTheDocument();
+    expect(ratings().map(([, choice]) => choice)).toEqual(['good', undefined, 'again']);
+  });
+
+  test.each([
+    ['z', {}],
+    ['z', { ctrlKey: true }],
+    ['z', { metaKey: true }],
+    ['য', { code: 'KeyZ' }],
+  ])('works with the key %s %j', async (key, extra) => {
+    await rateFirst();
+
+    fireEvent.keyDown(document.body, { key, ...extra });
+
+    expect(await screen.findByText('A1')).toBeInTheDocument();
+  });
+
+  test('waits while another card is being rated', async () => {
+    let answer;
+    const { requests } = await rateFirst(twoCards, {
+      ...rateOne,
+      'POST /api/cards/2/review': () => new Promise((resolve) => (answer = resolve)),
+    });
+    await userEvent.keyboard(' 3z');
+    await userEvent.click(button('Undo'));
+    await act(async () => answer(saved));
+
+    await inPage('Done for now. You reviewed 2 cards.');
+    expect(requests.filter(({ path }) => path.endsWith('/undo'))).toEqual([]);
+  });
+
+  test('another card cannot be rated while it runs', async () => {
+    let answer;
+    const { ratings } = await rateFirst(twoCards, {
+      ...rateOne,
+      'POST /api/cards/1/undo': () => new Promise((resolve) => (answer = resolve)),
+    });
+    await userEvent.keyboard('z 3');
+    await act(async () => answer(reply(204)));
+
+    expect(await screen.findByText('A1')).toBeInTheDocument();
+    expect(screen.getByText('2 left')).toBeInTheDocument();
+    expect(ratings().map(([path]) => path)).toEqual(['/api/cards/1/review', '/api/cards/1/undo']);
+  });
+
+  test('works on the end screen, also while cards are still loading', async () => {
+    let answer;
+    const late = new Promise((resolve) => (answer = resolve));
+    await rateFirst([batch([card(1)]), late]);
+
+    await userEvent.click(button('Undo'));
+    await screen.findByText('A1');
+    await act(async () => answer(batch([])));
+
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    expect(screen.getByText('1 left')).toBeInTheDocument();
+  });
+
+  test('that fails can be tried again', async () => {
+    const { answers } = await rateFirst(twoCards, { ...rateOne, 'POST /api/cards/1/undo': offline });
+    await userEvent.click(button('Undo'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach Auxi.');
+    expect(screen.getByText('Q2')).toBeInTheDocument();
+
+    answers['POST /api/cards/1/undo'] = reply(204);
+    await userEvent.click(button('Undo'));
+    expect(await screen.findByText('A1')).toBeInTheDocument();
+  });
+
+  test.each([
+    failure(409, 'cannot_undo', 'This rating can no longer be undone.'),
+    failure(404, 'not_found', 'Not found'),
+  ])('that comes too late says so', async (answer) => {
+    await rateFirst(twoCards, { ...rateOne, 'POST /api/cards/1/undo': answer });
+
+    await userEvent.click(button('Undo'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This card was changed somewhere else, so the rating stays.',
+    );
+    expect(undoButton()).not.toBeInTheDocument();
+  });
 });

@@ -29,6 +29,7 @@ export function useFirstDueCard() {
 
 // The cards that are due, in one deck or in all. `drop()` takes the first one away once
 // it is rated, and gets the next ones when the last is gone.
+// `putBack(card)` undoes that.
 export function useReviews(deckId) {
   const queryClient = useQueryClient();
   const queryKey = [flashcards, 'reviews', deckId ?? 'all'];
@@ -49,7 +50,18 @@ export function useReviews(deckId) {
     queryClient.setQueryData(queryKey, rest);
     if (rest.cards.length === 0) query.refetch();
   }
-  return { ...query, drop };
+
+  async function putBack(card) {
+    // A load that is still running does not know about the undo and would take the card
+    // away again.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, (current) => ({
+      cards: [card, ...(current?.cards ?? [])],
+      dueCount: (current?.dueCount ?? 0) + 1,
+      againInSeconds: null,
+    }));
+  }
+  return { ...query, drop, putBack };
 }
 
 // To be called after a change. What is on screen loads again right away, the rest when

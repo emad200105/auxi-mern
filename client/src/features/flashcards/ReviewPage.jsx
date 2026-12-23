@@ -6,6 +6,7 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { counted } from '../../lib/counted.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { ReviewCard } from './ReviewCard.jsx';
+import { UndoBar } from './UndoBar.jsx';
 import { useReviews } from './useFlashcards.js';
 
 function NothingLeft({ reviewedCount, againInSeconds, onAgain }) {
@@ -38,7 +39,18 @@ export function ReviewPage() {
   const { deckId } = useParams();
   const reviews = useReviews(deckId);
   const [reviewedCount, setReviewedCount] = useState(0);
+  // The last rating, as long as it can be undone.
+  const [lastRating, setLastRating] = useState(null);
+  const [undoneId, setUndoneId] = useState(null);
   const { cards, dueCount, againInSeconds } = reviews.data ?? { cards: [] };
+
+  function putBack(card) {
+    // First, because the card looks at it when it appears.
+    setUndoneId(card.id);
+    setReviewedCount((count) => count - 1);
+    setLastRating(null);
+    return reviews.putBack(card);
+  }
 
   function content() {
     if (cards.length > 0) {
@@ -46,8 +58,11 @@ export function ReviewPage() {
         <ReviewCard
           key={cards[0].id}
           card={cards[0]}
-          onRated={() => {
+          startWithAnswer={cards[0].id === undoneId}
+          onRated={(rating) => {
             setReviewedCount((count) => count + 1);
+            setLastRating(rating);
+            setUndoneId(null);
             reviews.drop();
           }}
           onGone={reviews.drop}
@@ -88,6 +103,13 @@ export function ReviewPage() {
         {cards.length > 0 && <p className="font-semibold">{`${dueCount.toLocaleString('en')} left`}</p>}
       </header>
       {content()}
+      {lastRating && (
+        <UndoBar
+          key={`${lastRating.card.id} ${lastRating.reviewCount}`}
+          rating={lastRating}
+          onUndone={putBack}
+        />
+      )}
     </div>
   );
 }
