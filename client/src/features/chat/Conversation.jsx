@@ -97,6 +97,11 @@ function MessageForm({ name, onSend }) {
   );
 }
 
+function presenceOf({ isDemoContact, isOnline }) {
+  if (isDemoContact) return 'Demo contact, answers by itself';
+  return isOnline ? 'Online' : 'Not online';
+}
+
 // Tells the server what has been seen, but only while the page is really in view.
 function useMarkRead(personId, messages) {
   const newest = messages.find(({ isOwn, isRead, isDeleted }) => !isOwn && !isRead && !isDeleted)?.id;
@@ -137,7 +142,7 @@ export function Conversation({ query }) {
   return (
     <section
       aria-label={`Chat with ${person.name}`}
-      className="flex h-[calc(100dvh-9.5rem)] min-h-90 min-w-0 flex-col rounded-desk border-2 border-ink desk:h-[calc(100dvh-5rem)]"
+      className="flex h-[calc(100dvh-9.5rem-var(--banner))] min-h-80 min-w-0 flex-col rounded-desk border-2 border-ink desk:h-[calc(100dvh-5rem-var(--banner))]"
     >
       <header className="flex items-center gap-3 border-b-2 border-ink p-3">
         <Link to={`/people/${person.id}`} aria-label={`Profile of ${person.name}`}>
@@ -145,7 +150,7 @@ export function Conversation({ query }) {
         </Link>
         <div className="min-w-0 flex-1">
           <PageHeading size="small">{person.name}</PageHeading>
-          <p className="text-sm">{person.isOnline ? 'Online' : 'Not online'}</p>
+          <p className="text-sm">{presenceOf(person)}</p>
         </div>
         <div className="desk:hidden">
           <TextLink to="/chat">All chats</TextLink>

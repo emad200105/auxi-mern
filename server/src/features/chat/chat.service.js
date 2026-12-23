@@ -6,7 +6,7 @@ import { Chat, Message } from './chat.models.js';
 const chatsAtOnce = 200;
 const messagesAtOnce = 30;
 
-const pairOf = (one, other) => [String(one), String(other)].sort().join(':');
+export const pairOf = (one, other) => [String(one), String(other)].sort().join(':');
 
 const toChatPerson = (person, live) => ({ ...toPerson(person), isOnline: live.isOnline(person._id) });
 

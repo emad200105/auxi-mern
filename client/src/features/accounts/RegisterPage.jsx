@@ -8,6 +8,8 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
+import { DemoButton } from '../demo/DemoButton.jsx';
+import { GoogleButton } from '../google/GoogleButton.jsx';
 import { startSession } from './accountCache.js';
 import { WelcomeLayout } from './WelcomeLayout.jsx';
 
@@ -48,6 +50,10 @@ export function RegisterPage() {
           Create account
         </Button>
       </form>
+      <div className="flex flex-col gap-3 border-t-2 border-ink pt-5">
+        <GoogleButton />
+        <DemoButton />
+      </div>
       <p>
         Already have an account?{' '}
         <TextLink to="/login" state={{ from: state?.from }}>

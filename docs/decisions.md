@@ -186,6 +186,44 @@ makes it.
 | Enter sends on a computer and begins a new line on a phone | Phones have no Shift and Enter | |
 | Who is online lives in the memory of the one server | It is simple, and free hosting runs one server | Several servers would need a shared store |
 
+## Demo
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| One press opens a filled app, without an account | Someone looking at a portfolio has a minute, not five | |
+| Each visitor gets a copy of their own, closed off from real accounts and other demos | Visitors can change everything without seeing each other's texts | More data for each visitor |
+| It is deleted after 24 hours, by the server's own check every half hour and at its start | It uses the same code as deleting an account, so nothing is forgotten. MongoDB's own expiry would leave parts and pictures behind | A demo can stay a little longer, but nobody can open it |
+| At most 200 demos at once, and 5 an hour from one address | The free database is small | A busy day can turn someone away |
+| The people in it are made up, say so, and answer by themselves after a moment | The live chat can be seen working by one person alone | |
+| No own pictures, only four samples | Anyone could otherwise store files without an account | Posts and events in a demo have no picture input |
+
+## Google sign-in
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Our own small client for OpenID Connect, without Passport | It is one address to send people to and one request, and it can be read in a minute | We have to follow changes ourselves |
+| An existing account with the same email is not joined by itself | Emails are not confirmed, so someone could have registered yours in advance | The person has to log in and connect Google in Settings |
+| Someone new chooses a display name first | Others see it, so it should not be taken over from Google | One more step |
+| What is needed on the way is kept in a short signed cookie, not in the session | Nothing is written to a session after login | |
+| Google can be disconnected only from an account with a password | Otherwise nobody could get in any more | |
+| It is only offered when it is set up | Auxi also runs without it | |
+
+## Hosting
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Render, MongoDB Atlas and Cloudinary, all on free plans | A portfolio project should cost nothing | Render sleeps after 15 minutes without visitors, and the first page then takes about a minute |
+| One server for the website, the API and the live chat | One address needs no rules for other websites, and the login cookie stays simple | They cannot grow separately |
+| Pictures go to Cloudinary when it is set up, otherwise into a folder | Render's free plan forgets files. At home a folder is easier | Two ways to test |
+| Two short requests to Cloudinary, without its library | Only saving and removing are needed | |
+
+## Home
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Cards to review come first and largest | It is the one thing that is late tomorrow | |
+| The saying of the day is one of 20 proverbs in the code | The original list was lost, and proverbs belong to nobody | They repeat after 20 days |
+
 ## Code
 
 | Choice | Why | What it costs |

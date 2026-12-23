@@ -16,6 +16,7 @@ import { PostPage } from './features/feed/PostPage.jsx';
 import { ReviewPage } from './features/flashcards/ReviewPage.jsx';
 import { NewNotePage, NotePage } from './features/notes/NotePage.jsx';
 import { NotesPage } from './features/notes/NotesPage.jsx';
+import { GoogleRegisterPage } from './features/google/GoogleRegisterPage.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
 import { PeoplePage } from './features/people/PeoplePage.jsx';
 import { PersonPage, SharedNotePage } from './features/people/PersonPage.jsx';
@@ -33,6 +34,7 @@ export function App() {
         <Route element={<LoggedOutOnly />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/register/google" element={<GoogleRegisterPage />} />
         </Route>
         <Route element={<RequireAccount />}>
           <Route path="/" element={<HomePage />} />

@@ -15,11 +15,14 @@ const dummyHash = await argon2.hash(randomUUID());
 
 // The unique indexes decide what is taken, so two people registering at the same
 // moment cannot both get through. Gives the error to throw: any other one unchanged.
-function explainTaken(error) {
+export function explainTaken(error) {
   if (error.code !== duplicateKey) return error;
   if (error.keyPattern?.email) {
     const message = 'That email is already registered.';
     return new AppError(409, 'email_taken', message, { email: message });
+  }
+  if (error.keyPattern?.googleId) {
+    return new AppError(409, 'google_taken', 'That Google account belongs to another account.');
   }
   if (error.keyPattern?.displayNameKey) {
     const message = 'That display name is taken.';
@@ -31,7 +34,7 @@ function explainTaken(error) {
 // Names that look the same must give the same key: capitals and characters that
 // do not show, such as joiners, do not count. Spaces are tidied last, because
 // removing a hidden character can leave a spare one behind.
-function toNameKey(displayName) {
+export function toNameKey(displayName) {
   return displayName
     .replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, '')
     .normalize('NFC')
@@ -67,7 +70,9 @@ export async function checkLogin({ email, password }) {
 export async function findUser(userId) {
   if (!mongoose.isObjectIdOrHexString(userId)) return null;
   // The hash is needed to tell the owner whether they have a password.
-  return User.findById(userId).select('+passwordHash');
+  const user = await User.findById(userId).select('+passwordHash');
+  // A demo that is over may still be there for a while: see demo.service.js.
+  return user?.demoEndsAt && user.demoEndsAt <= new Date() ? null : user;
 }
 
 export async function updateSettings(user, { displayName, timeZone }) {
@@ -131,13 +136,13 @@ export async function removePicture(user, pictures) {
 const accountCleanups = new Map();
 
 // Registering a name again replaces its cleanup. A cleanup must be safe to run more
-// than once: see deleteAccount. Returns a function that removes it.
+// than once: see removeAccount. Returns a function that removes it.
 export function onAccountDelete(name, cleanup) {
   accountCleanups.set(name, cleanup);
   return () => accountCleanups.delete(name);
 }
 
-export async function deleteAccount(user, { displayName, password }, { mongoClient, pictures, live }) {
+export async function deleteAccount(user, { displayName, password }, locals) {
   if (displayName !== user.displayName) {
     const message = 'Type your display name exactly as it is.';
     throw new AppError(400, 'wrong_name', message, { displayName: message });
@@ -146,7 +151,10 @@ export async function deleteAccount(user, { displayName, password }, { mongoClie
     const message = 'That is not your password.';
     throw new AppError(400, 'wrong_password', message, { password: message });
   }
+  await removeAccount(user, locals);
+}
 
+export async function removeAccount(user, { mongoClient, pictures, live }) {
   // These come first: if one fails, the account is still there to try again.
   for (const cleanup of accountCleanups.values()) await cleanup(user._id, { pictures });
   // The account as it was when deleted, so a picture uploaded meanwhile goes too.
@@ -163,11 +171,13 @@ export async function deleteAccount(user, { displayName, password }, { mongoClie
 export function toOwnAccount(user) {
   return {
     id: String(user._id),
-    email: user.email,
+    email: user.email ?? null,
     displayName: user.displayName,
     pictureUrl: user.picture?.url ?? null,
     timeZone: user.timeZone,
     points: user.points,
     hasPassword: Boolean(user.passwordHash),
+    hasGoogle: Boolean(user.googleId),
+    demoEndsAt: user.demoEndsAt,
   };
 }

@@ -16,6 +16,10 @@ const fields = {
   timeZone: { type: String, default: 'UTC' },
   points: { type: Number, default: 0 },
   space: { type: String, default: 'main' },
+  // Only for people in a demo: when it is over and everything in it is deleted.
+  demoEndsAt: { type: Date, default: null },
+  // One of the made-up people in a demo.
+  isDemoContact: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
 };
 
@@ -33,6 +37,10 @@ const userSchema = new mongoose.Schema(fields, { toJSON: { transform: hidePasswo
 // partial index, MongoDB also uses it to look an email up at login.
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
 userSchema.index({ space: 1, displayNameKey: 1 }, { unique: true });
+
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
+// Sparse does not help here, as null counts as a value.
+userSchema.index({ demoEndsAt: 1 }, { partialFilterExpression: { demoEndsAt: { $type: 'date' } } });
 
 // For the ranking.
 userSchema.index({ space: 1, points: -1 });

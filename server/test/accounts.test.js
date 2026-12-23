@@ -57,6 +57,8 @@ describe('registering', () => {
       timeZone: 'Europe/London',
       points: 0,
       hasPassword: true,
+      hasGoogle: false,
+      demoEndsAt: null,
     });
     expect(own.body).toEqual(res.body);
   });

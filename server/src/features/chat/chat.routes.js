@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { accountAndAddressLimits } from '../../shared/limits.js';
 import { requireUser } from '../../shared/requireUser.js';
 import { validateBody } from '../../shared/validate.js';
+import { answerLater } from '../demo/answers.js';
 import { deleteMessage, listChats, markRead, openChat, sendMessage } from './chat.service.js';
 
 const messageSchema = z.object({
@@ -33,6 +34,7 @@ export function chatRoutes() {
   router.post('/:personId', limits, validateBody(messageSchema), async (req, res) => {
     const message = await sendMessage(req.user, req.params.personId, req.body, live(req));
     res.status(201).json({ message });
+    if (req.user.demoEndsAt) answerLater(req.user, req.params.personId, req.app.locals);
   });
   router.put('/:personId/read', validateBody(readSchema), async (req, res) => {
     await markRead(req.user, req.params.personId, req.body, live(req));

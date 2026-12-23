@@ -75,6 +75,7 @@ function Person({ person }) {
         <Avatar name={person.name} pictureUrl={person.pictureUrl} size={96} />
         <div className="flex min-w-0 flex-[1_1_14rem] flex-col gap-1.5">
           <PageHeading>{person.name}</PageHeading>
+          {person.isDemoContact && <p>A made-up person in this demo</p>}
           <p>
             {counted(person.points, 'point')}, {counted(person.followerCount, 'follower')},{' '}
             following {person.followingCount.toLocaleString('en')}

@@ -19,7 +19,9 @@ function readSessionSecret(env, isProduction) {
 }
 
 function readAppOrigin(env, isProduction) {
-  const value = env.APP_ORIGIN || (isProduction ? '' : 'http://localhost:5173');
+  // Render tells the server its own address.
+  const value =
+    env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || (isProduction ? '' : 'http://localhost:5173');
   const url = URL.parse(value);
   if (!url || !['http:', 'https:'].includes(url.protocol)) {
     throw new Error('APP_ORIGIN must be an address such as https://example.com');
@@ -33,6 +35,30 @@ function readPort(value) {
     throw new Error('PORT must be a whole number from 1 to 65535');
   }
   return port;
+}
+
+// Like cloudinary://key:secret@name, as Cloudinary shows it. Null if there is none.
+function readCloudinary(value) {
+  if (!value) return null;
+  const url = URL.parse(value);
+  if (url?.protocol !== 'cloudinary:' || !url.username || !url.password || !url.hostname) {
+    throw new Error('CLOUDINARY_URL must look like cloudinary://key:secret@name');
+  }
+  return {
+    cloudName: url.hostname,
+    apiKey: decodeURIComponent(url.username),
+    apiSecret: decodeURIComponent(url.password),
+  };
+}
+
+function readGoogle({ GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET }) {
+  if (Boolean(GOOGLE_CLIENT_ID) !== Boolean(GOOGLE_CLIENT_SECRET)) {
+    throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET only work together');
+  }
+  return {
+    googleClientId: GOOGLE_CLIENT_ID || null,
+    googleClientSecret: GOOGLE_CLIENT_SECRET || null,
+  };
 }
 
 export function loadConfig(env) {
@@ -61,6 +87,10 @@ export function loadConfig(env) {
     appOrigin: appUrl.origin,
     secureCookies,
     attemptLimits,
+    // How long the made-up people in a demo take to answer.
+    demoAnswerMs: 1500,
+    ...readGoogle(env),
+    cloudinary: readCloudinary(env.CLOUDINARY_URL),
     uploadDir: path.resolve(rootDir, env.UPLOAD_DIR || 'uploads'),
   };
 }

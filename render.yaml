@@ -1,0 +1,24 @@
+# Tells Render (https://render.com) how to run Auxi. docs/deploy.md goes through it step by
+# step. Values with `sync: false` are asked for when the service is first created.
+services:
+  - type: web
+    name: auxi
+    runtime: node
+    plan: free
+    # The build tools are development dependencies, which npm would leave out here.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MONGO_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

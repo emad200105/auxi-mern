@@ -30,6 +30,10 @@ test('uses defaults for everything else', () => {
     appOrigin: 'http://localhost:5173',
     secureCookies: false,
     attemptLimits: true,
+    demoAnswerMs: 1500,
+    googleClientId: null,
+    googleClientSecret: null,
+    cloudinary: null,
     uploadDir: path.join(rootDir, 'uploads'),
   });
 });
@@ -99,4 +103,30 @@ describe('ATTEMPT_LIMITS=off', () => {
       expect(() => loadConfig(env)).toThrow(/ATTEMPT_LIMITS/);
     },
   );
+});
+
+test('reads the settings for hosting', () => {
+  const { APP_ORIGIN, ...rest } = production;
+  expect(APP_ORIGIN).toBeTruthy();
+  const config = loadConfig({
+    ...rest,
+    RENDER_EXTERNAL_URL: 'https://auxi.onrender.com',
+    CLOUDINARY_URL: 'cloudinary://123:se%2Fcret@my-cloud',
+    GOOGLE_CLIENT_ID: 'id',
+    GOOGLE_CLIENT_SECRET: 'secret',
+  });
+  expect(config).toMatchObject({
+    appOrigin: 'https://auxi.onrender.com',
+    cloudinary: { cloudName: 'my-cloud', apiKey: '123', apiSecret: 'se/cret' },
+    googleClientId: 'id',
+    googleClientSecret: 'secret',
+  });
+});
+
+test.each([
+  [{ CLOUDINARY_URL: 'https://x' }, /CLOUDINARY_URL/],
+  [{ CLOUDINARY_URL: 'cloudinary://my-cloud' }, /CLOUDINARY_URL/],
+  [{ GOOGLE_CLIENT_ID: 'id' }, /together/],
+])('refuses half a setting: %j', (env, message) => {
+  expect(() => loadConfig({ ...required, ...env })).toThrow(message);
 });

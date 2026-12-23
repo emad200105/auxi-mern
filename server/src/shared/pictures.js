@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import sharp from 'sharp';
+import { createCloudinaryStore } from './cloudinary.js';
 import { AppError, found } from './errors.js';
 import { tidyUp } from './tidyUp.js';
 
@@ -16,9 +17,10 @@ const notAPicture = () =>
 const tooLarge = () =>
   new AppError(413, 'picture_too_large', 'Choose a picture of at most 5 MB and 40 megapixels.');
 
-// Pictures kept in a local folder. Other places to keep them only need the same
-// `save` and `remove`.
-export function createPictureStore({ uploadDir }) {
+// Pictures kept in a local folder, or at Cloudinary if that is set up. Any place to keep
+// them only needs the same `save` and `remove`.
+export function createPictureStore({ uploadDir, cloudinary }) {
+  if (cloudinary) return createCloudinaryStore(cloudinary);
   return {
     async save(buffer) {
       // Never the uploaded name, which the sender chooses.
@@ -102,6 +104,10 @@ export function readPicture(field, { size = 512, isOptional = false, textFields 
     readUpload(req, res, async (error) => {
       if (error) return next(error.code === 'LIMIT_FILE_SIZE' ? tooLarge() : notAPicture());
       if (!req.file) return next(isOptional ? undefined : notAPicture());
+      // Anyone can open a demo without an account, so it must not be a place for files.
+      if (req.user?.demoEndsAt) {
+        return next(new AppError(403, 'demo', "A demo can't take pictures of your own."));
+      }
       try {
         req.picture = await toSafePicture(req.file.buffer, size);
         next();

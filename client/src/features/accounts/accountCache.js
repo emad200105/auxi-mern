@@ -7,6 +7,7 @@ import { api, cancelRequests } from '../../lib/api.js';
 export const accountKey = ['account'];
 
 const loggedOutNotice = "You've been logged out. Log in to carry on.";
+const demoOverNotice = 'The demo is over. You can open a new one.';
 
 // Whenever another person, or nobody, takes the place of the one who was logged in,
 // that person's requests and data go.
@@ -88,7 +89,9 @@ export async function fetchAccount({ client, signal }) {
   const current = client.getQueryData(accountKey);
   forgetPrevious(client, account);
   if (account) return { account };
-  if (current?.account) return { account: null, notice: loggedOutNotice };
+  if (current?.account) {
+    return { account: null, notice: current.account.demoEndsAt ? demoOverNotice : loggedOutNotice };
+  }
   // Still nobody, so the login page keeps its notice.
   return current ?? { account: null };
 }

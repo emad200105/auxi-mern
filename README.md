@@ -1,44 +1,54 @@
 # Auxi
 
-Auxi is a study app: one calm place for your studies. It began as my first project, a
-desktop app written in JavaFX with a MySQL database. This is its rebuild as a web app on
-MongoDB, Express, React and Node, fixing the original's mistakes instead of copying them.
-The original is kept on the
-[`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original).
+Auxi is a study app: one calm place for your studies. Flashcards that come back just before
+you would forget them, notes, tasks, a calendar and a focus timer, and the people you study
+with.
 
-**The rebuild is under way.** Today you can create an account, make flashcards and review
-them with spaced repetition, write notes, plan with tasks and a calendar, and collect points
-with a focus timer, follow other people, post in a shared
-feed, and chat live. More comes step by step.
+It is my first project, rebuilt. The original was a desktop app in JavaFX with a MySQL
+database, and it is still on the
+[`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original). This
+version is a web app on MongoDB, Express, React and Node. It keeps every idea and fixes what
+went wrong, such as passwords stored as plain text.
 
-![Reviewing a flashcard](docs/images/review.png)
+![Home on a computer](docs/images/home.png)
 
-![The login page](docs/images/login.png)
+| Reviewing a flashcard | Tasks by urgency and importance |
+| --- | --- |
+| ![Reviewing a flashcard](docs/images/review.png) | ![Tasks](docs/images/tasks.png) |
 
-![The settings page on a computer](docs/images/settings.png)
+| Live chat | Feed |
+| --- | --- |
+| ![Chat](docs/images/chat.png) | ![Feed](docs/images/feed.png) |
 
-<img src="docs/images/home-phone.png" alt="The home page on a phone" width="300">
+<img src="docs/images/home-phone.png" alt="Home on a phone" width="260"> <img src="docs/images/chat-phone.png" alt="Chat on a phone" width="260">
 
-## Progress
+## What it does
 
-| Step | What | State |
-| --- | --- | --- |
-| 1 | Accounts, settings and the look of the app | Built |
-| 2 | Flashcards with spaced repetition | Built |
-| 3 | Notes, private or shared | Built |
-| 4 | Tasks and calendar | Built |
-| 5 | Focus timer and points | Built |
-| 6 | People, following, blocking and rankings | Built |
-| 7 | Feed and comments | Built |
-| 8 | Live chat | Built |
-| 9 | Demo, Google sign-in and going online | Not started |
+- **Flashcards** with spaced repetition, undo, practice, and adding many at once
+- **Notes** that are private until you share them with your followers
+- **Tasks** in four groups by urgency and importance, and a **calendar**
+- A **focus timer** that goes on when you close the app, and **points** with daily limits
+- **People**: profiles, following, rankings and blocking
+- A **feed** with pictures and comments, and **live chat**
+- **Try the demo**: a filled copy of your own, without an account
+- Log in with a password or with Google
+- Works on phones and computers, and with a keyboard. Tests check every page for
+  accessibility problems
 
-Step 1 means: register, log in and out, change your display name, time zone, password and
-profile picture, and delete your account, on a computer or a phone. There is no "forgot
-password", and Auxi is not online yet.
+There is no "forgot password", because Auxi sends no emails.
 
-Step 2 means: make decks and cards, one by one or by pasting a list, review what is due
-and undo a slip, practice a deck at any time, and see on Home how many cards are waiting.
+## What changed from the original
+
+| The Java version | This version |
+| --- | --- |
+| Passwords stored as plain text, in a database without a password | Argon2 hashes, and a database that only the server can reach |
+| Deleting a note deleted everyone's notes with that title | Everything is deleted by its id, and only by its owner |
+| Every follower could read all notes, and everyone saw every email | Notes are private unless shared, and people see display names |
+| Flashcards and spaced repetition were separate tools, with fixed weekdays | One tool that plans each card for itself |
+| Chat messages were cut off at the first `:` and could show under the wrong person | Messages have a real sender, and survive a lost connection |
+| The timer was lost on leaving its screen | The server keeps it |
+| Deleting an account left data behind, without asking first | It asks first, and removes everything |
+| No tests, and no way to set the database up | Tests for the server, the website and whole visits, on every push, and a setup that is written down |
 
 ## How reviews are scheduled
 
@@ -98,8 +108,10 @@ Only the secret has to be filled in.
 | `NODE_ENV` | `production` makes the server also serve the built website. |
 | `PORT` | The server's port, 4000 if empty. `npm run dev` expects 4000. |
 | `APP_ORIGIN` | The address people open the website at. Empty means `http://localhost:5173` in development. Required in production. |
-| `UPLOAD_DIR` | Folder for profile pictures, `uploads` if empty. |
+| `UPLOAD_DIR` | Folder for pictures, `uploads` if empty. |
 | `ATTEMPT_LIMITS` | `off` removes the limits on repeated attempts. Only allowed on localhost. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in. Both or neither. |
+| `CLOUDINARY_URL` | Keeps pictures at Cloudinary instead of in a folder. |
 
 ## Commands
 
@@ -117,12 +129,11 @@ Before the first browser test run, install the browser:
 database, `auxi-e2e`, which they empty first. All of these checks also run on GitHub for
 every push.
 
-## Putting it on a server
+## Putting it online
 
-The server needs `NODE_ENV=production` and an `APP_ORIGIN` that starts with `https://`,
-behind one proxy that handles HTTPS. Install with `npm ci --include=dev`, because the
-build tools are development dependencies, then `npm run build` and `npm start`. Profile
-pictures are saved on the server's own disk, so that disk has to be kept.
+[Putting Auxi online](docs/deploy.md) goes through it step by step, on free plans. The short
+version: the server needs `NODE_ENV=production` and an address that starts with `https://`,
+behind one proxy that handles HTTPS.
 
 ## Folder layout
 
@@ -134,10 +145,10 @@ client/src/
   lib/          talking to the server, forms
 server/src/
   features/     routes, rules and data model, one folder per feature
-  shared/       sessions, errors, limits, pictures, settings
+  shared/       sessions, errors, limits, pictures, live connection, settings
 server/test/    API tests
 e2e/            browser tests
-docs/           design, plan and screenshots
+docs/           decisions, deploy guide, design and screenshots
 ```
 
 ## How the main parts work
@@ -157,9 +168,16 @@ docs/           design, plan and screenshots
   card since it was read, so a double click counts once. The scheduling rules use no
   database and no clock of their own, so they can be tested alone. A card also remembers
   its schedule from before the last rating, which is what makes undo possible.
+- **Points.** Everything that earns has a record that can exist only once, and the count for
+  the day only goes up while it is below the limit. The database decides both, so pressing
+  twice or from two devices earns once.
+- **Live.** The live connection only says that something changed. The page then asks for it
+  in the usual way, so a page that was offline simply asks again.
+- **Demo.** Everyone belongs to a space, and people only ever meet others from their own. A
+  demo is a space with one visitor and four made-up people.
 - **Website.** TanStack Query holds what the server sent, such as the account and the decks.
-  When the login changes, requests still on
-  their way are cancelled, so one person's data never shows up for the next.
+  When the login changes, requests still on their way are cancelled, so one person's data
+  never shows up for the next.
 
 ## More
 

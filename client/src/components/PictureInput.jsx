@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useAccount } from '../features/accounts/useAccount.js';
 import { acceptedPictures, pictureProblem, readPreview } from '../lib/pictureFile.js';
 import { Button } from './Button.jsx';
 
@@ -7,6 +8,7 @@ import { Button } from './Button.jsx';
 export function PictureInput({ chosen, currentUrl, onChoose, onRemove, disabled }) {
   const inputRef = useRef(null);
   const [problem, setProblem] = useState(null);
+  const { account } = useAccount();
   const shown = chosen?.preview ?? currentUrl;
 
   async function choose(event) {
@@ -23,6 +25,8 @@ export function PictureInput({ chosen, currentUrl, onChoose, onRemove, disabled 
       setProblem('That file could not be opened. Choose another one.');
     }
   }
+
+  if (account.demoEndsAt) return <p className="text-sm">A demo can&apos;t take pictures.</p>;
 
   return (
     <div role="group" aria-label="Picture" className="flex flex-col gap-2.5">

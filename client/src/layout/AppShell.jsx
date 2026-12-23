@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
 import { EarnedPoints } from '../features/accounts/EarnedPoints.jsx';
 import { useUnreadCount } from '../features/chat/useChats.js';
+import { DemoBanner } from '../features/demo/DemoBanner.jsx';
 import { useTimerEnd } from '../features/timer/useTimer.js';
 import { useLive } from '../lib/useLive.js';
 import { navigation } from './navigation.js';
@@ -83,8 +84,11 @@ export function AppShell({ account, children }) {
       <main
         id="content"
         tabIndex={-1}
+        // How much room the banner takes, for pages that fill the screen, such as a chat.
+        style={{ '--banner': account.demoEndsAt ? '4.5rem' : '0rem' }}
         className="flex min-w-0 flex-1 flex-col gap-5.5 pt-7.5 pr-[max(clamp(1rem,3vw,2.5rem),env(safe-area-inset-right))] pb-10 pl-[max(clamp(1rem,3vw,2.5rem),env(safe-area-inset-left))] desk:pl-[clamp(1rem,3vw,2.5rem)]"
       >
+        {account.demoEndsAt && <DemoBanner account={account} />}
         {children}
       </main>
       <EarnedPoints />

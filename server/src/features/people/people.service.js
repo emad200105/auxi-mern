@@ -14,6 +14,7 @@ export const toPerson = (user) => ({
   name: user.displayName,
   pictureUrl: user.picture?.url ?? null,
   points: user.points,
+  isDemoContact: user.isDemoContact,
 });
 
 // The ids of everyone this person must not meet: those they blocked and those who blocked

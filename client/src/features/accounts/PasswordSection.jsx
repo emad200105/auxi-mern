@@ -56,7 +56,7 @@ export function PasswordSection({ account }) {
       {account.hasPassword ? (
         <PasswordForm email={account.email} />
       ) : (
-        <p>Your account has no password.</p>
+        <p>Your account has no password. You log in with Google.</p>
       )}
     </Panel>
   );

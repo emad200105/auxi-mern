@@ -708,7 +708,7 @@ describe('Password', () => {
   test('an account without a password gets a sentence instead of the form', async () => {
     await openSettings({}, { ...sam, hasPassword: false });
     const panel = within(screen.getByRole('region', { name: 'Password' }));
-    expect(panel.getByText('Your account has no password.')).toBeInTheDocument();
+    expect(panel.getByText('Your account has no password. You log in with Google.')).toBeInTheDocument();
     expect(panel.queryByRole('button')).not.toBeInTheDocument();
   });
 });

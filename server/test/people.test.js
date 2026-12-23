@@ -57,6 +57,7 @@ test('a profile shows what others may know, and never the email', async () => {
     name: 'Bob',
     pictureUrl: null,
     points: 0,
+    isDemoContact: false,
     followerCount: 2,
     followingCount: 1,
     isFollowing: true,

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { findUser } from './features/accounts/accounts.service.js';
+import { removeOldDemos } from './features/demo/demo.service.js';
 import { loadConfig } from './shared/config.js';
 import { createIndexes } from './shared/createIndexes.js';
 
@@ -20,6 +21,7 @@ const server = app.listen(config.port, (error) => {
   console.log(`Auxi server listening on http://localhost:${config.port}`);
 });
 app.locals.live.attach(server);
+const stopRemovingDemos = removeOldDemos(app.locals);
 
 function shutDown() {
   server.close(async () => {
@@ -27,6 +29,7 @@ function shutDown() {
     console.log('Auxi server stopped');
   });
   app.locals.live.stop();
+  stopRemovingDemos();
 }
 
 process.once('SIGTERM', shutDown);

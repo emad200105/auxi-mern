@@ -31,7 +31,7 @@ const somethingVisible = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;
 // NFC joins a letter and its accent, so both ways of typing a name are one name.
 const tidyName = (name) => name.normalize('NFC').trim().replace(/\s+/g, ' ');
 
-const displayName = z
+export const displayName = z
   .string('Choose a display name.')
   // Checked before tidying, which would silently turn some of them into spaces.
   .regex(noHiddenCharacters, 'Remove any line breaks, tabs or invisible characters.')
@@ -46,13 +46,16 @@ const displayName = z
 
 const newPassword = password.min(8, 'Use at least 8 characters.').max(128, longPassword);
 
+// The browser says it, so nobody could put a wrong one right.
+export const timeZoneOrUtc = z.string().refine(isTimeZone).catch('UTC');
+
 export const registerSchema = z.object({
   email: email.pipe(
     z.email('Enter a valid email address.').max(maxEmailLength, longEmail),
   ),
   displayName,
   password: newPassword,
-  timeZone: z.string().refine(isTimeZone).catch('UTC'),
+  timeZone: timeZoneOrUtc,
 });
 
 // Looser than registering: anything that does not match an account is simply wrong.

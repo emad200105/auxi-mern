@@ -4,9 +4,12 @@ import helmet from 'helmet';
 import { accountRoutes } from './features/accounts/accounts.routes.js';
 import { chatRoutes } from './features/chat/chat.routes.js';
 import { tellPartners } from './features/chat/chat.service.js';
+import { demoRoutes } from './features/demo/demo.routes.js';
 import { eventRoutes } from './features/events/events.routes.js';
 import { feedRoutes } from './features/feed/feed.routes.js';
 import { flashcardRoutes } from './features/flashcards/flashcards.routes.js';
+import { createGoogle } from './features/google/google.client.js';
+import { googleRoutes } from './features/google/google.routes.js';
 import { noteRoutes } from './features/notes/notes.routes.js';
 import { peopleRoutes } from './features/people/people.routes.js';
 import { taskRoutes } from './features/tasks/tasks.routes.js';
@@ -42,7 +45,9 @@ export function createApp({
   // would seem to come from the proxy's address.
   if (config.isProduction) app.set('trust proxy', 1);
 
-  app.use(helmet());
+  const imgSrc = ["'self'", 'data:'];
+  if (config.cloudinary) imgSrc.push(`https://res.cloudinary.com/${config.cloudinary.cloudName}/`);
+  app.use(helmet({ contentSecurityPolicy: { directives: { imgSrc } } }));
   // First, so that errors carry it too: answers can be private and go out of date.
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -54,6 +59,8 @@ export function createApp({
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api', sameOrigin(config), sessions);
   app.use('/api/account', accountRoutes());
+  app.use('/api/google', googleRoutes({ config, google: createGoogle(config) }));
+  app.use('/api/demo', demoRoutes());
   app.use('/api', flashcardRoutes());
   app.use('/api', feedRoutes());
   app.use('/api/notes', noteRoutes());

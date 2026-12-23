@@ -1,8 +1,10 @@
 import { PageHeading } from '../../components/PageHeading.jsx';
+import { todayIn } from '../../lib/days.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { useAccount } from '../accounts/useAccount.js';
 import { DueCards } from './DueCards.jsx';
 import { EventsPanel, RankingPanel, TasksPanel, TimerPanel } from './HomePanels.jsx';
+import { quoteOf } from './quotes.js';
 
 export function HomePage() {
   usePageTitle('Home');
@@ -11,7 +13,10 @@ export function HomePage() {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeading>Hello, {account.displayName}</PageHeading>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <PageHeading>Hello, {account.displayName}</PageHeading>
+          <p>{quoteOf(todayIn(account.timeZone))}</p>
+        </div>
         <p className="flex items-baseline gap-2 rounded-desk border-2 border-ink px-4.5 py-2.5">
           <span className="text-2xl leading-tight font-bold">{account.points}</span>{' '}
           <span className="text-muted">{account.points === 1 ? 'point' : 'points'}</span>
