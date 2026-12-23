@@ -7,7 +7,8 @@ The original is kept on the
 [`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original).
 
 **The rebuild is under way.** Today you can create an account, make flashcards and review
-them with spaced repetition, and write notes. More comes step by step.
+them with spaced repetition, write notes, and plan with tasks and a calendar. More comes
+step by step.
 
 ![Reviewing a flashcard](docs/images/review.png)
 
@@ -24,7 +25,7 @@ them with spaced repetition, and write notes. More comes step by step.
 | 1 | Accounts, settings and the look of the app | Built |
 | 2 | Flashcards with spaced repetition | Built |
 | 3 | Notes, private or shared | Built |
-| 4 | Tasks and calendar | Not started |
+| 4 | Tasks and calendar | Built |
 | 5 | Focus timer and points | Not started |
 | 6 | People, following, blocking and rankings | Not started |
 | 7 | Feed and comments | Not started |
@@ -155,7 +156,8 @@ docs/           design, plan and screenshots
   card since it was read, so a double click counts once. The scheduling rules use no
   database and no clock of their own, so they can be tested alone. A card also remembers
   its schedule from before the last rating, which is what makes undo possible.
-- **Website.** TanStack Query holds what the server sent, such as the account and the decks. When the login changes, requests still on
+- **Website.** TanStack Query holds what the server sent, such as the account and the decks.
+  When the login changes, requests still on
   their way are cancelled, so one person's data never shows up for the next.
 
 ## More

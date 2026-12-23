@@ -2,7 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router';
 
 const shape =
-  'relative inline-flex min-h-11 w-fit items-center justify-center rounded-desk border-2 border-ink px-5 py-1.5 text-center font-semibold no-underline';
+  'relative inline-flex min-h-11 w-fit items-center justify-center rounded-desk border-2 border-ink py-1.5 text-center font-semibold no-underline';
 
 const variants = {
   primary: 'bg-ink text-white hover:bg-ink/85',
@@ -15,6 +15,9 @@ const variants = {
 };
 
 const disabledLook = 'border-dashed bg-grey text-ink';
+
+// Room at the sides, unless the caller asks for its own.
+const sides = (className) => (/(^| )px-/.test(className) ? '' : 'px-5');
 
 export function Button({
   variant = 'primary',
@@ -40,7 +43,7 @@ export function Button({
       disabled={disabled}
       aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
-      className={`${shape} ${disabled ? disabledLook : variants[variant]} ${className}`}
+      className={`${shape} ${sides(className)} ${disabled ? disabledLook : variants[variant]} ${className}`}
     >
       {/* The label stays in place, unseen, so the button keeps its width and name. */}
       <span className={busy ? 'opacity-0' : undefined}>{children}</span>
@@ -50,5 +53,5 @@ export function Button({
 }
 
 export function ButtonLink({ variant = 'primary', className = '', ...props }) {
-  return <Link {...props} className={`${shape} ${variants[variant]} ${className}`} />;
+  return <Link {...props} className={`${shape} ${sides(className)} ${variants[variant]} ${className}`} />;
 }

@@ -30,6 +30,8 @@ export function fakeServer(ownAnswers) {
   const answers = {
     'GET /api/decks': reply(200, { decks: [] }),
     'GET /api/reviews': reply(200, { cards: [], dueCount: 0, againInSeconds: null }),
+    'GET /api/tasks': reply(200, { tasks: [] }),
+    'GET /api/events/next': reply(200, { events: [] }),
     ...ownAnswers,
   };
   const requests = [];

@@ -2,6 +2,7 @@ import { PageHeading } from '../../components/PageHeading.jsx';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { useAccount } from '../accounts/useAccount.js';
 import { DueCards } from './DueCards.jsx';
+import { EventsPanel, TasksPanel } from './HomePanels.jsx';
 
 export function HomePage() {
   usePageTitle('Home');
@@ -17,6 +18,10 @@ export function HomePage() {
         </p>
       </header>
       <DueCards timeZone={account.timeZone} />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-5.5">
+        <TasksPanel />
+        <EventsPanel />
+      </div>
     </>
   );
 }

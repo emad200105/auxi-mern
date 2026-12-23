@@ -3,7 +3,8 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import sharp from 'sharp';
-import { AppError } from './errors.js';
+import { AppError, found } from './errors.js';
+import { tidyUp } from './tidyUp.js';
 
 const maxBytes = 5 * 1024 * 1024;
 const maxPixels = 40_000_000;
@@ -43,9 +44,30 @@ export function createPictureStore({ uploadDir }) {
   };
 }
 
+// Removes a file that nothing uses any more. If that fails it does no harm, so it is only
+// logged.
+export async function discardPicture(pictures, picture) {
+  if (picture?.key) await tidyUp(() => pictures.remove(picture.key));
+}
+
+// Saves a new picture and removes the one it replaces. `store(picture)` puts it on what it
+// belongs to and gives that as it was before, or null if it is gone. With two uploads at
+// once each then removes the file it really replaced.
+export async function replacePicture(pictures, buffer, store) {
+  const picture = await pictures.save(buffer);
+  try {
+    const previous = found(await store(picture));
+    await discardPicture(pictures, previous.picture);
+    return { picture, previous };
+  } catch (error) {
+    await discardPicture(pictures, picture);
+    throw error;
+  }
+}
+
 // The content decides what a file is, not its name. Re-saving it drops location and
 // other hidden data, and anything else packed into the file.
-async function toSafePicture(buffer) {
+async function toSafePicture(buffer, size) {
   try {
     // Reads only the header, so the size can be checked before decoding.
     const { format, width, height } = await sharp(buffer, { limitInputPixels: false }).metadata();
@@ -55,7 +77,7 @@ async function toSafePicture(buffer) {
     // An animation keeps its first frame, as Sharp reads only that by default.
     return await sharp(buffer)
       .rotate()
-      .resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true })
+      .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
       .webp()
       .toBuffer();
   } catch (error) {
@@ -67,8 +89,9 @@ async function toSafePicture(buffer) {
   }
 }
 
-// Gives `req.picture`: the uploaded picture, checked and ready to save.
-export function readPicture(field) {
+// Gives `req.picture`: the uploaded picture, checked, at most `size` pixels wide and high,
+// and ready to save.
+export function readPicture(field, { size = 512 } = {}) {
   const readUpload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: maxBytes, files: 1, fields: 0 },
@@ -79,7 +102,7 @@ export function readPicture(field) {
       if (error) return next(error.code === 'LIMIT_FILE_SIZE' ? tooLarge() : notAPicture());
       if (!req.file) return next(notAPicture());
       try {
-        req.picture = await toSafePicture(req.file.buffer);
+        req.picture = await toSafePicture(req.file.buffer, size);
         next();
       } catch (failure) {
         next(failure);

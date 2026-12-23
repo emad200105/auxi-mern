@@ -6,6 +6,7 @@ import { RegisterPage } from './features/accounts/RegisterPage.jsx';
 import { RequireAccount } from './features/accounts/RequireAccount.jsx';
 import { SettingsPage } from './features/accounts/SettingsPage.jsx';
 import { AddManyPage } from './features/flashcards/AddManyPage.jsx';
+import { CalendarPage } from './features/calendar/CalendarPage.jsx';
 import { DeckPage } from './features/flashcards/DeckPage.jsx';
 import { DecksPage } from './features/flashcards/DecksPage.jsx';
 import { PracticePage } from './features/flashcards/PracticePage.jsx';
@@ -13,6 +14,7 @@ import { ReviewPage } from './features/flashcards/ReviewPage.jsx';
 import { NewNotePage, NotePage } from './features/notes/NotePage.jsx';
 import { NotesPage } from './features/notes/NotesPage.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
+import { TasksPage } from './features/tasks/TasksPage.jsx';
 import { HubPage } from './layout/HubPage.jsx';
 import { useStartAtTop } from './layout/useStartAtTop.js';
 
@@ -37,6 +39,8 @@ export function App() {
           <Route path="/notes" element={<NotesPage />} />
           <Route path="/notes/new" element={<NewNotePage />} />
           <Route path="/notes/:noteId" element={<NotePage />} />
+          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/study" element={<HubPage group="study" />} />
           <Route path="/more" element={<HubPage group="more" />} />
           <Route path="/settings" element={<SettingsPage />} />

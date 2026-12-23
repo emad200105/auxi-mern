@@ -100,6 +100,27 @@ makes it.
 | If a note is changed in two places, the last save wins | Merging texts is a big feature of its own | An older change can be overwritten |
 | Up to 1,000 notes, listed 50 at a time | It protects the small free database and keeps the page fast | |
 
+## Tasks
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Four groups from two questions, urgent and important (the Eisenhower matrix) | It shows what to do first | Everything has to go into one of four |
+| Each group also has a plain name, such as "Do first" | The names of the matrix are hard to remember | |
+| Ticking off shows at once and goes back if it could not be saved | It feels quick on a slow connection | |
+| Moving a task is done in its dialog, not by dragging | It works the same with a finger, a mouse and a keyboard | One more step than dragging |
+| The last 50 finished tasks are listed | Older ones are rarely needed | They cannot be opened again |
+
+## Calendar
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| A day and a time are saved as written, without a time zone | An exam at 9:30 stays at 9:30 wherever someone travels | An event for people in different places has to say which time it means |
+| The week starts on Monday | It is the international standard | People used to Sunday have to look twice |
+| A picture is optional | The original required one for every event | |
+| Pictures of events are kept at up to 1600 pixels | A timetable or a map has to stay readable | More storage than for profile pictures |
+| If only the picture fails to save, the event stays and the page says so | The typed text is worth more than the picture | |
+| Days in the month view show dots on a phone and names on a computer | There is no room for names on a phone | One tap to see them |
+
 ## Code
 
 | Choice | Why | What it costs |

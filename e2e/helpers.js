@@ -23,6 +23,23 @@ export async function registerDirectly(request, baseURL, person = newPerson()) {
 
 export const heading = (page, name) => page.getByRole('heading', { level: 1, name });
 
+// A real, small PNG: the page itself draws it.
+export async function choosePicture(page) {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ff7a59';
+    context.fillRect(0, 0, 64, 64);
+    return canvas.toDataURL('image/png');
+  });
+  await page.getByLabel('Picture file').setInputFiles({
+    name: 'picture.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(dataUrl.split(',')[1], 'base64'),
+  });
+}
+
 export async function hasNoSidewaysScrolling(page, where) {
   const sizes = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,

@@ -17,3 +17,41 @@ export function dayText(day) {
     timeZone: 'UTC',
   });
 }
+
+// Counted in UTC, where every day has 24 hours.
+const toDate = (day) => new Date(`${day}T00:00:00Z`);
+
+export function addDays(day, count) {
+  const date = toDate(day);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+const inWords = (day, options) =>
+  toDate(day).toLocaleDateString('en', { ...options, timeZone: 'UTC' });
+
+// 'Tuesday, January 5'
+export const longDayText = (day) =>
+  inWords(day, { weekday: 'long', month: 'long', day: 'numeric' });
+
+// A month is a text such as '2027-01'.
+export const monthOf = (day) => day.slice(0, 7);
+export const monthText = (month) => inWords(`${month}-01`, { month: 'long', year: 'numeric' });
+
+export function addMonths(month, count) {
+  const date = toDate(`${month}-01`);
+  date.setUTCMonth(date.getUTCMonth() + count);
+  return date.toISOString().slice(0, 7);
+}
+
+// The weeks that show a month, each a list of seven days from Monday to Sunday. The first
+// and last week can hold days of the months next to it.
+export function weeksOf(month) {
+  const first = `${month}-01`;
+  const daysSinceMonday = (toDate(first).getUTCDay() + 6) % 7;
+  const weeks = [];
+  for (let day = addDays(first, -daysSinceMonday); monthOf(day) <= month; day = addDays(day, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, index) => addDays(day, index)));
+  }
+  return weeks;
+}

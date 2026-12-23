@@ -5,7 +5,7 @@ import { Button } from '../../components/Button.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { api } from '../../lib/api.js';
 import { updateAccount } from './accountCache.js';
-import { acceptedPictures, pictureProblem, readPreview } from './pictureFile.js';
+import { acceptedPictures, pictureProblem, readPreview } from '../../lib/pictureFile.js';
 import { RemovePictureDialog } from './RemovePictureDialog.jsx';
 
 export function PictureForm({ account }) {

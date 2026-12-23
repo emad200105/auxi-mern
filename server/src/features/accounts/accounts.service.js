@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/errors.js';
+import { discardPicture, replacePicture } from '../../shared/pictures.js';
 import { endSessions } from '../../shared/session.js';
+import { tidyUp } from '../../shared/tidyUp.js';
 import { User } from './user.model.js';
 
 const duplicateKey = 11000;
@@ -24,16 +26,6 @@ function explainTaken(error) {
     return new AppError(409, 'name_taken', message, { displayName: message });
   }
   return error;
-}
-
-// For tidying up after the real change has been saved. It is too late to answer with
-// an error then, so a failure is only logged.
-async function tidyUp(task) {
-  try {
-    await task();
-  } catch (error) {
-    console.error(error);
-  }
 }
 
 // Names that look the same must give the same key: capitals and characters that
@@ -114,35 +106,27 @@ export async function changePassword(user, { currentPassword, newPassword }, { m
   return changed;
 }
 
-// A file left behind does no harm.
-async function discardFile(pictures, key) {
-  if (key) await tidyUp(() => pictures.remove(key));
-}
-
 export async function setPicture(user, buffer, pictures) {
-  const picture = await pictures.save(buffer);
-  let previous;
   try {
-    // Gives the account as it was, so with two uploads at once each removes the
-    // file it really replaced.
-    previous = await User.findByIdAndUpdate(user._id, { picture });
-    // The account was deleted meanwhile, so the picture was not saved.
-    if (!previous) throw new AppError(401, 'not_logged_in', 'Please log in');
+    const { picture } = await replacePicture(pictures, buffer, (next) =>
+      User.findByIdAndUpdate(user._id, { picture: next }),
+    );
+    user.picture = picture;
   } catch (error) {
-    await discardFile(pictures, picture.key);
+    // The account was deleted meanwhile, so the picture was not saved.
+    if (error.code === 'not_found') throw new AppError(401, 'not_logged_in', 'Please log in');
     throw error;
   }
-  await discardFile(pictures, previous.picture?.key);
-  user.picture = picture;
 }
 
 export async function removePicture(user, pictures) {
   const previous = await User.findByIdAndUpdate(user._id, { $unset: { picture: 1 } });
-  await discardFile(pictures, previous?.picture?.key);
+  await discardPicture(pictures, previous?.picture);
   user.picture = undefined;
 }
 
-// What other features have to remove when an account is deleted.
+// What other features have to remove when an account is deleted. Each gets the user's id
+// and { pictures }, the picture store.
 const accountCleanups = new Map();
 
 // Registering a name again replaces its cleanup. A cleanup must be safe to run more
@@ -163,14 +147,14 @@ export async function deleteAccount(user, { displayName, password }, { mongoClie
   }
 
   // These come first: if one fails, the account is still there to try again.
-  for (const cleanup of accountCleanups.values()) await cleanup(user._id);
+  for (const cleanup of accountCleanups.values()) await cleanup(user._id, { pictures });
   // The account as it was when deleted, so a picture uploaded meanwhile goes too.
   const deleted = await User.findOneAndDelete({ _id: user._id });
   // Once more, for what a request that was already running has added since.
-  for (const cleanup of accountCleanups.values()) await tidyUp(() => cleanup(user._id));
+  for (const cleanup of accountCleanups.values()) await tidyUp(() => cleanup(user._id, { pictures }));
   // Any session left behind has no account, so it is useless anyway.
   await tidyUp(() => endSessions(mongoClient, user._id));
-  await discardFile(pictures, deleted?.picture?.key);
+  await discardPicture(pictures, deleted?.picture);
 }
 
 // The only shape in which an account leaves the server.

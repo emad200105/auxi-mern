@@ -8,6 +8,9 @@ export function oneLine({ missing, max }) {
     .pipe(z.string().min(1, missing).max(max, `Use at most ${max} characters.`));
 }
 
+// A day such as '2027-01-05' that really exists.
+export const realDay = z.iso.date('Choose a day.');
+
 // For searching: takes what was typed as it is, without any special meaning.
 export function containing(words) {
   return { $regex: words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
+  choosePicture,
   dialogFits,
   hasNoSeriousAccessibilityProblems,
   hasNoSidewaysScrolling,
@@ -21,23 +22,6 @@ async function logInThroughForm(page, { email, password: typed }) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(typed);
   await page.getByRole('button', { name: 'Log in' }).click();
-}
-
-// A real, small PNG: the page itself draws it.
-async function choosePicture(page) {
-  const dataUrl = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#ff7a59';
-    context.fillRect(0, 0, 64, 64);
-    return canvas.toDataURL('image/png');
-  });
-  await page.getByLabel('Picture file').setInputFiles({
-    name: 'picture.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(dataUrl.split(',')[1], 'base64'),
-  });
 }
 
 const savedPicture = (page) => page.locator('main img[src^="/uploads/"]');
