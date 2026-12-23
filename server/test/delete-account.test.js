@@ -233,7 +233,13 @@ describe('deleting your account', () => {
     const { agent, account, password } = await registeredAgent(app);
     const other = await loggedIn(account.email, password);
     const trouble = new Error('database trouble');
-    vi.spyOn(mongoose.mongo.Collection.prototype, 'deleteMany').mockRejectedValueOnce(trouble);
+    const { deleteMany } = mongoose.mongo.Collection.prototype;
+    vi.spyOn(mongoose.mongo.Collection.prototype, 'deleteMany').mockImplementation(
+      function deleteManyExceptSessions(...args) {
+        if (this.collectionName === 'sessions') return Promise.reject(trouble);
+        return deleteMany.apply(this, args);
+      },
+    );
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await remove(agent, { displayName: account.displayName, password }).expect(204);

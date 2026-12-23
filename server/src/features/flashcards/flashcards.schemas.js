@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { choices } from './schedule.js';
 
 const nameMessage = 'Name your deck.';
 const sideMessage = 'Write something here.';
@@ -22,3 +23,7 @@ export const deckSchema = z.object({
 });
 
 export const cardSchema = z.object({ front: side, back: side });
+
+export const reviewSchema = z.object({
+  choice: z.enum(choices, 'Choose Again, Hard, Good or Easy.'),
+});

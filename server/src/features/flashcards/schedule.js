@@ -11,7 +11,7 @@ import { addDays } from '../../shared/days.js';
 
 export const choices = ['again', 'hard', 'good', 'easy'];
 
-const againMinutes = 10;
+export const againMinutes = 10;
 const lowestEase = 1.3;
 const longestInterval = 365;
 const easeChange = { again: -0.2, hard: -0.15, good: 0, easy: 0.15 };

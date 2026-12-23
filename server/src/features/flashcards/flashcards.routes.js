@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireUser } from '../../shared/requireUser.js';
 import { validateBody } from '../../shared/validate.js';
-import { cardSchema, deckSchema } from './flashcards.schemas.js';
+import { cardSchema, deckSchema, reviewSchema } from './flashcards.schemas.js';
 import {
   addCard,
   addDeck,
@@ -9,13 +9,15 @@ import {
   deleteDeck,
   editCard,
   listDecks,
+  listReviews,
   openDeck,
   renameDeck,
+  reviewCard,
 } from './flashcards.service.js';
 
 export function flashcardRoutes() {
   const router = Router();
-  router.use(['/decks', '/cards'], requireUser);
+  router.use(['/decks', '/cards', '/reviews'], requireUser);
 
   router.get('/decks', async (req, res) => {
     res.json({ decks: await listDecks(req.user) });
@@ -49,6 +51,15 @@ export function flashcardRoutes() {
   router.delete('/cards/:id', async (req, res) => {
     await deleteCard(req.user, req.params.id);
     res.status(204).end();
+  });
+
+  // `?deck=` limits it to one deck.
+  router.get('/reviews', async (req, res) => {
+    res.json(await listReviews(req.user, req.query.deck));
+  });
+
+  router.post('/cards/:id/review', validateBody(reviewSchema), async (req, res) => {
+    res.json(await reviewCard(req.user, req.params.id, req.body.choice));
   });
 
   return router;

@@ -3,10 +3,12 @@ import { AppError } from '../../shared/errors.js';
 import { onAccountDelete } from '../accounts/accounts.service.js';
 import { Card } from './card.model.js';
 import { Deck } from './deck.model.js';
-import { isDue, newSchedule } from './schedule.js';
+import { againMinutes, choices, isDue, newSchedule, nextReview } from './schedule.js';
 
 const maxDecks = 100;
 const maxCards = 5000;
+// How many cards a review gets at a time.
+const reviewBatch = 20;
 
 // What "now" and "today" are for this person.
 function momentFor(user) {
@@ -119,6 +121,62 @@ export async function editCard(user, cardId, { front, back }) {
 
 export async function deleteCard(user, cardId) {
   found(await Card.findOneAndDelete({ _id: cardId, owner: user._id }));
+}
+
+// What each choice would do to this card, in words.
+function comesBack(card, moment) {
+  const inWords = (choice) => {
+    if (choice === 'again') return `${againMinutes} min`;
+    const { intervalDays } = nextReview(card, choice, moment);
+    return intervalDays === 1 ? '1 day' : `${intervalDays} days`;
+  };
+  return Object.fromEntries(choices.map((choice) => [choice, inWords(choice)]));
+}
+
+// The cards that are due now, in one deck or in all of them.
+export async function listReviews(user, deckId) {
+  const moment = momentFor(user);
+  const wanted = { owner: user._id };
+  if (deckId !== undefined) {
+    wanted.deck = found(await Deck.findOne({ _id: deckId, owner: user._id }))._id;
+  }
+  const due = { ...wanted, ...dueFilter(moment) };
+
+  const [cards, dueCount, waiting] = await Promise.all([
+    Card.find(due).sort({ dueDay: 1, createdAt: 1, _id: 1 }).limit(reviewBatch).populate('deck'),
+    Card.countDocuments(due),
+    Card.findOne({ ...wanted, againAt: { $gt: moment.now } }).sort({ againAt: 1 }),
+  ]);
+  return {
+    // A deck that is being deleted can be gone before its cards are.
+    cards: cards.filter((card) => card.deck).map((card) => ({
+      id: String(card._id),
+      front: card.front,
+      back: card.back,
+      deckName: card.deck.name,
+      comesBack: comesBack(card, moment),
+    })),
+    dueCount,
+    nextAgainAt: waiting?.againAt ?? null,
+  };
+}
+
+export async function reviewCard(user, cardId, choice) {
+  const owner = user._id;
+  const moment = momentFor(user);
+  const card = found(await Card.findOne({ _id: cardId, owner }));
+
+  // Only saved if nobody rated the card since it was read, for example with a double
+  // click, so one look at a card never counts twice.
+  const rated =
+    isDue(card, moment) &&
+    (await Card.findOneAndUpdate(
+      { _id: card._id, owner, reviewCount: card.reviewCount },
+      { ...nextReview(card, choice, moment), $inc: { reviewCount: 1 } },
+    ));
+  if (!rated) throw new AppError(409, 'not_due', 'This card is not due yet.');
+
+  return { dueCount: await Card.countDocuments({ owner, ...dueFilter(moment) }) };
 }
 
 onAccountDelete('flashcards', async (owner) => {
