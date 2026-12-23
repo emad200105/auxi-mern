@@ -1,8 +1,8 @@
 import { X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef } from 'react';
 
-// `busy` keeps the dialog open while a request is running.
-export function Dialog({ open, title, busy = false, onClose, children }) {
+// `busy` keeps the dialog open while a request is running. `isWide` is for pictures.
+export function Dialog({ open, title, busy = false, isWide = false, onClose, children }) {
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -29,7 +29,7 @@ export function Dialog({ open, title, busy = false, onClose, children }) {
       closedby={busy ? 'none' : undefined}
       onCancel={(event) => busy && event.preventDefault()}
       onClose={closedByBrowser}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-desk border-2 border-ink bg-white p-5.5 text-ink backdrop:bg-ink/60"
+      className={`m-auto max-h-[calc(100dvh-2rem)] ${isWide ? 'w-[min(70rem,calc(100%-2rem))]' : 'w-[min(30rem,calc(100%-2rem))]'} overflow-y-auto overscroll-contain rounded-desk border-2 border-ink bg-white p-5.5 text-ink backdrop:bg-ink/60`}
     >
       {/* Rendered only while open, so a reopened dialog starts fresh. */}
       {open && (

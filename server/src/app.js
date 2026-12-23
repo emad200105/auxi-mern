@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { accountRoutes } from './features/accounts/accounts.routes.js';
 import { eventRoutes } from './features/events/events.routes.js';
+import { feedRoutes } from './features/feed/feed.routes.js';
 import { flashcardRoutes } from './features/flashcards/flashcards.routes.js';
 import { noteRoutes } from './features/notes/notes.routes.js';
 import { peopleRoutes } from './features/people/people.routes.js';
@@ -45,6 +46,7 @@ export function createApp({
   app.use('/api', sameOrigin(config), sessionMiddleware({ config, mongoClient }));
   app.use('/api/account', accountRoutes());
   app.use('/api', flashcardRoutes());
+  app.use('/api', feedRoutes());
   app.use('/api/notes', noteRoutes());
   app.use('/api/people', peopleRoutes());
   app.use('/api/timer', timerRoutes());

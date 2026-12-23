@@ -4,18 +4,9 @@ import {
   hasNoSidewaysScrolling,
   heading,
   newPerson,
+  otherPerson,
   registerDirectly,
 } from './helpers.js';
-
-// A second person with their own cookies.
-async function otherPerson(browser, baseURL, person = newPerson()) {
-  const context = await browser.newContext({ baseURL });
-  await registerDirectly(context.request, baseURL, person);
-  const { account } = await (await context.request.get('/api/account')).json();
-  const send = (method, address, data) =>
-    context.request[method](address, { headers: { Origin: baseURL }, data });
-  return { ...account, send, close: () => context.close() };
-}
 
 test('find someone, follow them, read a shared note, then block', async ({ page, browser, baseURL }) => {
   const ann = await otherPerson(browser, baseURL);

@@ -55,3 +55,15 @@ export function weeksOf(month) {
   }
   return weeks;
 }
+
+// When something was written: '10:05' if it was today, otherwise 'Dec 23'. For this the
+// device's own time zone is right.
+export function momentText(iso) {
+  const moment = new Date(iso);
+  const now = new Date();
+  if (moment.toDateString() === now.toDateString()) {
+    return moment.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
+  const year = moment.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+  return moment.toLocaleDateString('en', { month: 'short', day: 'numeric', year });
+}

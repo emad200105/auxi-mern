@@ -158,6 +158,19 @@ makes it.
 | The ranking shows 100 people and always says your own place | A longer list helps nobody | |
 | People search needs at least one letter and gives 20 results | It is for finding someone, not for collecting names | |
 
+## Feed
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Everyone in Auxi shares one feed, newest first | A small community would see an empty page if only followed people showed | It would need changing if Auxi grew large |
+| A post is a text, a picture or both | The original required both | |
+| Older posts load with a button, not by scrolling | The end of the page stays reachable, also with a keyboard | One press more |
+| The next part starts after the last post on screen | New posts meanwhile would otherwise repeat or skip some | |
+| New posts of others show after coming back to the page, not by themselves | Text that moves while reading is annoying | It is not instant |
+| Whoever owns a post can also delete the comments under it | There are no moderators | |
+| A changed post or comment says so | Answers may refer to what stood there before | |
+| There are no likes | The original had none, and points already reward taking part | |
+
 ## Code
 
 | Choice | Why | What it costs |

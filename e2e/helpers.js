@@ -62,3 +62,13 @@ export async function hasNoSeriousAccessibilityProblems(page, where) {
     .map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(', ')}`);
   expect(serious, where).toEqual([]);
 }
+
+// A second person with their own cookies.
+export async function otherPerson(browser, baseURL, person = newPerson()) {
+  const context = await browser.newContext({ baseURL });
+  await registerDirectly(context.request, baseURL, person);
+  const { account } = await (await context.request.get('/api/account')).json();
+  const send = (method, address, data) =>
+    context.request[method](address, { headers: { Origin: baseURL }, data });
+  return { ...account, send, close: () => context.close() };
+}

@@ -90,17 +90,18 @@ async function toSafePicture(buffer, size) {
 }
 
 // Gives `req.picture`: the uploaded picture, checked, at most `size` pixels wide and high,
-// and ready to save.
-export function readPicture(field, { size = 512 } = {}) {
+// and ready to save. `isOptional` lets the form come without one, and `textFields` is how
+// many texts the form may hold as well.
+export function readPicture(field, { size = 512, isOptional = false, textFields = 0 } = {}) {
   const readUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: maxBytes, files: 1, fields: 0 },
+    limits: { fileSize: maxBytes, files: 1, fields: textFields },
   }).single(field);
 
   return (req, res, next) => {
     readUpload(req, res, async (error) => {
       if (error) return next(error.code === 'LIMIT_FILE_SIZE' ? tooLarge() : notAPicture());
-      if (!req.file) return next(notAPicture());
+      if (!req.file) return next(isOptional ? undefined : notAPicture());
       try {
         req.picture = await toSafePicture(req.file.buffer, size);
         next();
