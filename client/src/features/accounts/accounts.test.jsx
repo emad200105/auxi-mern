@@ -191,7 +191,7 @@ describe('Login and registration', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'long enough');
     await userEvent.click(button('Create account'));
     await heading('Hello, Sam');
-    expect(requests.at(-1).body).toEqual({
+    expect(requests.find(({ method }) => method === 'POST').body).toEqual({
       email: 'sam@example.com',
       displayName: 'Sam',
       password: 'long enough',

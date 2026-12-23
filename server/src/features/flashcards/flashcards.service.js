@@ -42,13 +42,13 @@ function toCard(card, moment) {
   };
 }
 
-// Gives a Map from deck id to the number of its cards that match.
+// Gives a Map from deck id to how many of its cards match, and the first day of those.
 async function countByDeck(filter) {
   const groups = await Card.aggregate([
     { $match: filter },
-    { $group: { _id: '$deck', count: { $sum: 1 } } },
+    { $group: { _id: '$deck', count: { $sum: 1 }, firstDay: { $min: '$dueDay' } } },
   ]);
-  return new Map(groups.map(({ _id, count }) => [String(_id), count]));
+  return new Map(groups.map((group) => [String(group._id), group]));
 }
 
 export async function listDecks(user) {
@@ -60,8 +60,9 @@ export async function listDecks(user) {
   ]);
   return decks.map((deck) => ({
     ...toDeck(deck),
-    cardCount: cards.get(deck.id) ?? 0,
-    dueCount: dueCards.get(deck.id) ?? 0,
+    cardCount: cards.get(deck.id)?.count ?? 0,
+    dueCount: dueCards.get(deck.id)?.count ?? 0,
+    nextDueDay: cards.get(deck.id)?.firstDay ?? null,
   }));
 }
 

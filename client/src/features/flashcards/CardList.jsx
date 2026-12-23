@@ -4,19 +4,12 @@ import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { Dialog } from '../../components/Dialog.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { api } from '../../lib/api.js';
+import { dayText } from '../../lib/days.js';
 import { CardForm } from './CardForm.jsx';
 import { useRefreshFlashcards } from './useFlashcards.js';
 
 // A deck can hold thousands of cards, which would make the page slow.
 const partSize = 50;
-
-function dayText(day) {
-  // A day has no time zone, so it is read and written in the same one.
-  const date = new Date(`${day}T00:00:00Z`);
-  const thisYear = date.getUTCFullYear() === new Date().getFullYear();
-  const year = thisYear ? undefined : 'numeric';
-  return date.toLocaleDateString('en', { month: 'short', day: 'numeric', year, timeZone: 'UTC' });
-}
 
 function comesBack(card) {
   if (card.isNew) return 'New';

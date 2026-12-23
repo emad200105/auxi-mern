@@ -81,10 +81,9 @@ export function ReviewCard({ card, onRated, onGone }) {
               variant={variant}
               busy={rate.isPending && rate.variables === choice}
               onClick={() => choose(choice)}
-              aria-label={`${label}, ${card.comesBack[choice]}`}
               className="w-full px-1"
             >
-              <span className="block">{label}</span>
+              <span className="block">{label}</span>{' '}
               <span className="block text-sm font-normal">{card.comesBack[choice]}</span>
             </Button>
           ))}

@@ -48,7 +48,12 @@ export function CardForm({ deckId, card, onSaved }) {
         label="Back"
         as="textarea"
         rows={3}
-        hint="Ctrl and Enter also saves the card. On a Mac, Cmd and Enter."
+        // Of no use on a phone.
+        hint={
+          <span className="max-desk:hidden">
+            Ctrl and Enter also saves the card. On a Mac, Cmd and Enter.
+          </span>
+        }
       />
       <FormResult result={form.result} />
       <Button type="submit" busy={form.busy}>

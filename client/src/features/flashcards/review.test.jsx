@@ -45,7 +45,7 @@ describe('Reviewing', () => {
     await userEvent.click(button('Show answer'));
 
     expect(screen.getByText('A1')).toBeInTheDocument();
-    ['Again, 10 min', 'Hard, 1 day', 'Good, 3 days', 'Easy, 8 days'].forEach((name) =>
+    ['Again 10 min', 'Hard 1 day', 'Good 3 days', 'Easy 8 days'].forEach((name) =>
       expect(button(name)).toBeInTheDocument(),
     );
   });

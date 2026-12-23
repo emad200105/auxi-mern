@@ -105,12 +105,13 @@ describe('decks', () => {
     const later = await addCard(ann, first);
     const missed = await addCard(ann, first);
     await addCard(ann, first);
+    const { dueDay: today } = missed;
     await Card.updateOne({ _id: later.id }, { dueDay: '2999-01-01' });
     await Card.updateOne({ _id: missed.id }, { againAt: new Date(Date.now() + 60_000) });
 
     expect(await listDecks(ann)).toEqual([
-      { id: first.id, name: 'Web development', cardCount: 3, dueCount: 1 },
-      { id: second.id, name: 'Databases', cardCount: 0, dueCount: 0 },
+      { id: first.id, name: 'Web development', cardCount: 3, dueCount: 1, nextDueDay: today },
+      { id: second.id, name: 'Databases', cardCount: 0, dueCount: 0, nextDueDay: null },
     ]);
   });
 

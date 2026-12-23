@@ -19,6 +19,14 @@ export function useDeck(deckId) {
   });
 }
 
+// Only to look at. A review loads its own cards, so it never starts with an old list.
+export function useFirstDueCard() {
+  return useQuery({
+    queryKey: [flashcards, 'first due'],
+    queryFn: async () => (await api('/reviews')).cards[0] ?? null,
+  });
+}
+
 // The cards that are due, in one deck or in all. `drop()` takes the first one away once
 // it is rated, and gets the next ones when the last is gone.
 export function useReviews(deckId) {

@@ -6,8 +6,10 @@ MongoDB, Express, React and Node, fixing the original's mistakes instead of copy
 The original is kept on the
 [`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original).
 
-**The rebuild has only just started.** Today you can create an account, log in and look
-after it. The study tools come next.
+**The rebuild is under way.** Today you can create an account, make flashcards and review
+them with spaced repetition. The other study tools come next.
+
+![Reviewing a flashcard](docs/images/review.png)
 
 ![The login page](docs/images/login.png)
 
@@ -20,7 +22,7 @@ after it. The study tools come next.
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Accounts, settings and the look of the app | Built |
-| 2 | Flashcards with spaced repetition | Not started |
+| 2 | Flashcards with spaced repetition | Built |
 | 3 | Notes | Not started |
 | 4 | Tasks and calendar | Not started |
 | 5 | Focus timer and points | Not started |
@@ -32,6 +34,28 @@ after it. The study tools come next.
 Step 1 means: register, log in and out, change your display name, time zone, password and
 profile picture, and delete your account, on a computer or a phone. There is no "forgot
 password", and Auxi is not online yet.
+
+Step 2 means: make decks and cards, review what is due, and see on Home how many cards are
+waiting.
+
+## How reviews are scheduled
+
+You look at a question, show the answer, and say how well you knew it. That decides when
+the card comes back:
+
+| Choice | First time | Later |
+| --- | --- | --- |
+| Again | In 10 minutes | In 10 minutes, and the card starts over |
+| Hard | In 1 day | 1.2 times the last wait |
+| Good | In 1 day | 3 days the second time, then the last wait times the card's ease |
+| Easy | In 4 days | The last wait times the ease times 1.3 |
+
+Every card starts with an ease of 2.5. Again and Hard lower it, down to 1.3 at the least,
+and Easy raises it. Each wait is at least a day longer than the one before, and never more
+than a year. This is a simpler version of the well-known SM-2 method. The rules are in one
+small file,
+[`schedule.js`](server/src/features/flashcards/schedule.js), and the reasons are in the
+[design decisions](docs/decisions.md#flashcards).
 
 ## Run it on your computer
 
@@ -124,6 +148,9 @@ docs/           design, plan and screenshots
   name is taken, so two people cannot both get it at the same moment.
 - **Pictures.** A file is checked by its content, resized and saved again as WebP, which
   also removes hidden data such as the location.
+- **Flashcards.** A card holds its own schedule. A rating is saved only if nobody rated the
+  card since it was read, so a double click counts once. The scheduling rules use no
+  database and no clock of their own, so they can be tested alone.
 - **Website.** TanStack Query holds the account. When the login changes, requests still on
   their way are cancelled, so one person's data never shows up for the next.
 

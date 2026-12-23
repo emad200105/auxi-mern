@@ -25,7 +25,13 @@ export const notLoggedIn = failure(401, 'not_logged_in', 'Please log in');
 // Stands in for the server. `answers` maps 'GET /api/account' to a reply, to
 // `offline`, or to a function that receives the sent body and gives one of those.
 // The answers can be changed during a test.
-export function fakeServer(answers) {
+export function fakeServer(ownAnswers) {
+  // What Home asks for, so that tests about something else need not know.
+  const answers = {
+    'GET /api/decks': reply(200, { decks: [] }),
+    'GET /api/reviews': reply(200, { cards: [], dueCount: 0, againInSeconds: null }),
+    ...ownAnswers,
+  };
   const requests = [];
 
   globalThis.fetch = vi.fn(async (path, { method = 'GET', body } = {}) => {
