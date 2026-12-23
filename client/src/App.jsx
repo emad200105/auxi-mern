@@ -14,6 +14,8 @@ import { ReviewPage } from './features/flashcards/ReviewPage.jsx';
 import { NewNotePage, NotePage } from './features/notes/NotePage.jsx';
 import { NotesPage } from './features/notes/NotesPage.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
+import { PeoplePage } from './features/people/PeoplePage.jsx';
+import { PersonPage, SharedNotePage } from './features/people/PersonPage.jsx';
 import { TasksPage } from './features/tasks/TasksPage.jsx';
 import { TimerPage } from './features/timer/TimerPage.jsx';
 import { HubPage } from './layout/HubPage.jsx';
@@ -43,6 +45,9 @@ export function App() {
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/timer" element={<TimerPage />} />
+          <Route path="/people" element={<PeoplePage />} />
+          <Route path="/people/:personId" element={<PersonPage />} />
+          <Route path="/people/:personId/notes/:noteId" element={<SharedNotePage />} />
           <Route path="/study" element={<HubPage group="study" />} />
           <Route path="/more" element={<HubPage group="more" />} />
           <Route path="/settings" element={<SettingsPage />} />

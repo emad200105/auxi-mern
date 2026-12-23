@@ -4,6 +4,7 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { counted } from '../../lib/counted.js';
 import { EventList } from '../calendar/EventList.jsx';
 import { useNextEvents } from '../calendar/useEvents.js';
+import { Ranking } from '../people/Ranking.jsx';
 import { TimerFace } from '../timer/TimerFace.jsx';
 import { useTimer } from '../timer/useTimer.js';
 import { groupOf, groups, useTasks } from '../tasks/useTasks.js';
@@ -22,6 +23,15 @@ export function TimerPanel() {
         {(timer) => <TimerFace timer={timer} />}
       </Loaded>
     </section>
+  );
+}
+
+export function RankingPanel() {
+  return (
+    <Panel title="People you follow">
+      <Ranking of="following" limit={5} />
+      <TextLink to="/people">Find people</TextLink>
+    </Panel>
   );
 }
 

@@ -145,6 +145,19 @@ makes it.
 | Trouble with the points never spoils a save | The note matters more than the point | A point can get lost |
 | Practice, tasks and adding many cards earn nothing | They could be repeated without end | |
 
+## People
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Anyone can follow anyone, without asking | It is simple, and only what is shared on purpose can be read | A shared note is close to public, and the app says so |
+| Shared notes are read only by followers, on the writer's page | Following gets a meaning beyond the ranking | One press before reading |
+| Blocking hides two people from each other everywhere and ends following both ways | Auxi is public and has no moderators | Someone who blocks also no longer sees the other |
+| A blocked person sees "cannot be found", the same as for someone who left | They are not told that they were blocked | They can guess it |
+| The list of blocked people is in Settings, only for the one who blocked | A blocked person cannot be found any more to unblock them | |
+| Both rankings include yourself, and the same points share a place | The original left you out | |
+| The ranking shows 100 people and always says your own place | A longer list helps nobody | |
+| People search needs at least one letter and gives 20 results | It is for finding someone, not for collecting names | |
+
 ## Code
 
 | Choice | Why | What it costs |

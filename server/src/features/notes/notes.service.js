@@ -8,7 +8,7 @@ const maxNotes = 1000;
 const partSize = 50;
 const excerptLength = 200;
 
-export const toNote = (note) => ({
+const toNote = (note) => ({
   id: String(note._id),
   title: note.title,
   text: note.text,
@@ -17,13 +17,26 @@ export const toNote = (note) => ({
 });
 
 // For lists, where the whole text would be a lot.
-export function toListedNote({ text, ...note }) {
+function toListedNote({ text, ...note }) {
   return { ...note, excerpt: text.slice(0, excerptLength) };
 }
 
-export async function listNotes(user, { search, skip }) {
+export function listNotes(user, { search, skip }) {
   const wanted = { owner: user._id };
   if (search) wanted.$or = [{ title: containing(search) }, { text: containing(search) }];
+  return listPart(wanted, skip);
+}
+
+// For followers. Whether someone may read them is decided in people.service.js.
+export function listSharedNotes(owner, skip) {
+  return listPart({ owner, shared: true }, skip);
+}
+
+export async function openSharedNote(owner, noteId) {
+  return toNote(found(await Note.findOne({ _id: noteId, owner, shared: true })));
+}
+
+async function listPart(wanted, skip) {
   const [notes, count] = await Promise.all([
     Note.find(wanted).sort({ editedAt: -1, _id: -1 }).skip(skip).limit(partSize),
     Note.countDocuments(wanted),

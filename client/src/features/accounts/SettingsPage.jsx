@@ -1,6 +1,7 @@
 import { PageHeading } from '../../components/PageHeading.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { usePageTitle } from '../../lib/usePageTitle.js';
+import { BlockedSection } from '../people/BlockedSection.jsx';
 import { DeleteAccountSection } from './DeleteAccountSection.jsx';
 import { LogOutSection } from './LogOutSection.jsx';
 import { PasswordSection } from './PasswordSection.jsx';
@@ -31,6 +32,7 @@ export function SettingsPage() {
         </div>
         <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-5.5">
           <PasswordSection account={account} />
+          <BlockedSection />
           <LogOutSection account={account} />
           <DeleteAccountSection account={account} />
         </div>

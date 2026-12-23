@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
+import { nextSkip } from '../../lib/parts.js';
 
 const notes = 'notes';
 
@@ -9,10 +10,7 @@ export function useNotes(search) {
     queryFn: ({ pageParam }) =>
       api(`/notes?${new URLSearchParams({ search, skip: pageParam })}`),
     initialPageParam: 0,
-    getNextPageParam: ({ count }, pages) => {
-      const loaded = pages.flatMap((page) => page.notes).length;
-      return loaded < count ? loaded : undefined;
-    },
+    getNextPageParam: nextSkip('notes'),
     // So the list does not vanish with every letter that is typed in the search.
     placeholderData: keepPreviousData,
   });

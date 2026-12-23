@@ -33,14 +33,18 @@ export function fakeServer(ownAnswers) {
     'GET /api/tasks': reply(200, { tasks: [] }),
     'GET /api/events/next': reply(200, { events: [] }),
     'GET /api/timer': reply(200, { timer: null }),
+    'GET /api/people/ranking?of=following': reply(200, { people: [], own: { rank: 1, points: 0 } }),
+    'GET /api/people/blocked': reply(200, { people: [] }),
     ...ownAnswers,
   };
   const requests = [];
 
   globalThis.fetch = vi.fn(async (path, { method = 'GET', body } = {}) => {
     const sent = typeof body === 'string' ? JSON.parse(body) : body;
-    // The frame around every page looks at the timer, which no test wants to count.
-    if (path !== '/api/timer' || method !== 'GET') requests.push({ method, path, body: sent });
+    // Every page looks at the timer, and Settings at who is blocked. No test wants to
+    // count those.
+    const isCounted = method !== 'GET' || !['/api/timer', '/api/people/blocked'].includes(path);
+    if (isCounted) requests.push({ method, path, body: sent });
     const answer = answers[`${method} ${path}`];
     if (!answer) throw new Error(`No answer for ${method} ${path}`);
     const result = await (typeof answer === 'function' ? answer(sent) : answer);

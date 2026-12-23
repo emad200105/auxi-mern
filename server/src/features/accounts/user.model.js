@@ -34,4 +34,7 @@ const userSchema = new mongoose.Schema(fields, { toJSON: { transform: hidePasswo
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
 userSchema.index({ space: 1, displayNameKey: 1 }, { unique: true });
 
+// For the ranking.
+userSchema.index({ space: 1, points: -1 });
+
 export const User = mongoose.model('User', userSchema);
