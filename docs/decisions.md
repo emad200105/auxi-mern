@@ -53,6 +53,10 @@ makes it.
 | After Again a card waits 10 minutes and starts over | Seeing it at once only tests short memory | The person may have to wait for the last cards |
 | The last rating can be undone, one step back and only while the review is open | It fixes a slip, which people notice right away | Older mistakes stay |
 | An undone card returns with its answer showing | The person has just read it and only wants to choose again | |
+| Practice goes through a deck at any time, and never changes a schedule | Reading cards early would stretch their waits for no reason | The two are separate, which the page says |
+| Practice has two choices, "Knew it" and "Didn't know it" | There is nothing to schedule, only right or wrong | |
+| A practice round keeps its cards and order, whatever changes meanwhile | The score at the end would otherwise not add up | A card added meanwhile waits for the next round |
+| A practice score is not saved | It is for the person, right now | No history of scores |
 | Editing a card keeps its schedule | Fixing a typo should not reset months of reviews | A card changed into a new question keeps its old wait |
 | Decks and cards are found by id, so two decks may share a name | The original used names, and mixed things up | |
 | Text only, up to 1,000 characters a side, with line breaks kept | Short cards work best, and code stays readable | No pictures or formatting on cards |

@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../components/Button.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { api } from '../../lib/api.js';
-import { Flashcard } from './Flashcard.jsx';
+import { CardFace } from './CardFace.jsx';
 import { isRating, ratingKey } from './rating.js';
-import { useReviewKeys } from './useReviewKeys.js';
+import { useCardKeys } from './useCardKeys.js';
 
 const choices = [
   { choice: 'again', label: 'Again', variant: 'danger' },
@@ -13,9 +13,6 @@ const choices = [
   { choice: 'good', label: 'Good', variant: 'sky' },
   { choice: 'easy', label: 'Easy', variant: 'plain' },
 ];
-
-// Focused by the page, so that a screen reader reads it out; it is not a control.
-const readOut = 'wrap-anywhere whitespace-pre-wrap outline-none focus-visible:shadow-none';
 
 const goneCodes = ['not_due', 'not_found'];
 
@@ -25,8 +22,6 @@ const goneCodes = ['not_due', 'not_found'];
 export function ReviewCard({ card, startWithAnswer = false, onRated, onGone }) {
   const queryClient = useQueryClient();
   const [answerShown, setAnswerShown] = useState(startWithAnswer);
-  const questionRef = useRef(null);
-  const answerRef = useRef(null);
   const hasFailed = useRef(false);
 
   const rate = useMutation({
@@ -49,39 +44,21 @@ export function ReviewCard({ card, startWithAnswer = false, onRated, onGone }) {
     if (!isRating(queryClient)) rate.mutate(choice);
   }
 
-  useEffect(() => questionRef.current.focus(), []);
-  useEffect(() => {
-    if (answerShown) answerRef.current.focus();
-  }, [answerShown]);
-
-  useReviewKeys({ answerShown, onShow: () => setAnswerShown(true), onChoose: choose });
+  useCardKeys({
+    answerShown,
+    onShow: () => setAnswerShown(true),
+    choices,
+    onChoose: ({ choice }) => choose(choice),
+  });
 
   return (
     <>
-      <Flashcard label={card.deckName} className="min-h-56 desk:p-7">
-        <p
-          ref={questionRef}
-          tabIndex={-1}
-          className={`text-[22px] leading-snug font-semibold ${readOut}`}
-        >
-          {card.front}
-        </p>
-        {answerShown ? (
-          <p
-            ref={answerRef}
-            tabIndex={-1}
-            className={`border-t-2 border-ink pt-4 text-lg leading-snug ${readOut}`}
-          >
-            {card.back}
-          </p>
-        ) : (
-          // Inside the card, away from the choices that appear below it. Otherwise the
-          // second press of a double click would choose one.
-          <Button className="mt-auto w-full" onClick={() => setAnswerShown(true)}>
-            Show answer
-          </Button>
-        )}
-      </Flashcard>
+      <CardFace
+        card={card}
+        label={card.deckName}
+        answerShown={answerShown}
+        onShow={() => setAnswerShown(true)}
+      />
 
       {failed && <StatusMessage kind="error">{rate.error.message}</StatusMessage>}
 

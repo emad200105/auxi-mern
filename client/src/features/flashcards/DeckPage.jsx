@@ -40,6 +40,11 @@ function Deck({ deck, cards }) {
               Review {counted(dueCount, 'card')}
             </ButtonLink>
           )}
+          {cards.length > 0 && (
+            <ButtonLink variant="plain" to={`/flashcards/${deck.id}/practice`}>
+              Practice
+            </ButtonLink>
+          )}
           <Button variant="plain" onClick={() => setOpen('rename')}>
             Rename
           </Button>

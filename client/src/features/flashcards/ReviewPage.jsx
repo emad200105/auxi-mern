@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { PageHeading } from '../../components/PageHeading.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { TextLink } from '../../components/TextLink.jsx';
+import { useFocusPage } from '../../layout/useFocusPage.js';
 import { counted } from '../../lib/counted.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { ReviewCard } from './ReviewCard.jsx';
@@ -17,8 +18,7 @@ function NothingLeft({ reviewedCount, againInSeconds, onAgain }) {
     return () => clearTimeout(timer);
   }, [againInSeconds, onAgain]);
 
-  // The last card took the focus with it. Same place as on a new page.
-  useEffect(() => document.querySelector('main').focus({ preventScroll: true }), []);
+  useFocusPage();
 
   const minutes = againInSeconds !== null && counted(Math.ceil(againInSeconds / 60), 'minute');
   const text = [
