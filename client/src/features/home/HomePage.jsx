@@ -2,7 +2,7 @@ import { PageHeading } from '../../components/PageHeading.jsx';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { useAccount } from '../accounts/useAccount.js';
 import { DueCards } from './DueCards.jsx';
-import { EventsPanel, TasksPanel } from './HomePanels.jsx';
+import { EventsPanel, TasksPanel, TimerPanel } from './HomePanels.jsx';
 
 export function HomePage() {
   usePageTitle('Home');
@@ -17,7 +17,14 @@ export function HomePage() {
           <span className="text-muted">{account.points === 1 ? 'point' : 'points'}</span>
         </p>
       </header>
-      <DueCards timeZone={account.timeZone} />
+      <div className="flex flex-wrap items-stretch gap-5.5">
+        <div className="grid min-w-0 flex-[3_1_30rem]">
+          <DueCards timeZone={account.timeZone} />
+        </div>
+        <div className="grid min-w-0 flex-[1_1_16rem]">
+          <TimerPanel />
+        </div>
+      </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-5.5">
         <TasksPanel />
         <EventsPanel />

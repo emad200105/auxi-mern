@@ -15,7 +15,7 @@ export function noteRoutes() {
   });
 
   router.post('/', validateBody(noteSchema), async (req, res) => {
-    res.status(201).json({ note: await addNote(req.user, req.body) });
+    res.status(201).json(await addNote(req.user, req.body));
   });
 
   router.get('/:id', async (req, res) => {

@@ -43,6 +43,16 @@ export function updateAccount(queryClient, saved, fields) {
   });
 }
 
+// After something has earned points. Answers can overtake each other, and the points only
+// ever go up, so the higher number is the newer one.
+export function addEarnedPoints(queryClient, total) {
+  queryClient.setQueryData(accountKey, (current) =>
+    current?.account && total > current.account.points
+      ? { ...current, account: { ...current.account, points: total } }
+      : current,
+  );
+}
+
 // After logging out or deleting the account `leaving`.
 export async function leaveAccount(queryClient, leaving, notice) {
   const { account } = queryClient.getQueryData(accountKey);

@@ -1,6 +1,9 @@
 import { Link, useLocation } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
+import { EarnedPoints } from '../features/accounts/EarnedPoints.jsx';
+import { useTimerEnd } from '../features/timer/useTimer.js';
 import { navigation } from './navigation.js';
+import { Notices } from './Notices.jsx';
 
 const isAt = (pathname, to) => pathname === to || pathname.startsWith(`${to}/`);
 
@@ -28,6 +31,7 @@ function MenuLink({ label, to, icon: Icon, group, hubOf }) {
 }
 
 export function AppShell({ account, children }) {
+  useTimerEnd();
   return (
     <div className="flex min-h-dvh max-desk:flex-col">
       <a
@@ -62,6 +66,8 @@ export function AppShell({ account, children }) {
       >
         {children}
       </main>
+      <EarnedPoints />
+      <Notices />
     </div>
   );
 }

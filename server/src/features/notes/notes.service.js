@@ -1,6 +1,7 @@
 import { AppError, found } from '../../shared/errors.js';
 import { containing } from '../../shared/text.js';
 import { onAccountDelete } from '../accounts/accounts.service.js';
+import { awardPoints } from '../points/points.service.js';
 import { Note } from './note.model.js';
 
 const maxNotes = 1000;
@@ -34,7 +35,8 @@ export async function addNote(user, { title, text, shared }) {
   if ((await Note.countDocuments({ owner: user._id })) >= maxNotes) {
     throw new AppError(400, 'too_many_notes', 'You can have up to 1,000 notes.');
   }
-  return toNote(await Note.create({ owner: user._id, title, text, shared }));
+  const note = await Note.create({ owner: user._id, title, text, shared });
+  return { note: toNote(note), earned: await awardPoints(user, 'note', note._id) };
 }
 
 export async function openNote(user, noteId) {

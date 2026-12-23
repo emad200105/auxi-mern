@@ -7,8 +7,8 @@ The original is kept on the
 [`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original).
 
 **The rebuild is under way.** Today you can create an account, make flashcards and review
-them with spaced repetition, write notes, and plan with tasks and a calendar. More comes
-step by step.
+them with spaced repetition, write notes, plan with tasks and a calendar, and collect points
+with a focus timer. More comes step by step.
 
 ![Reviewing a flashcard](docs/images/review.png)
 
@@ -26,7 +26,7 @@ step by step.
 | 2 | Flashcards with spaced repetition | Built |
 | 3 | Notes, private or shared | Built |
 | 4 | Tasks and calendar | Built |
-| 5 | Focus timer and points | Not started |
+| 5 | Focus timer and points | Built |
 | 6 | People, following, blocking and rankings | Not started |
 | 7 | Feed and comments | Not started |
 | 8 | Live chat | Not started |

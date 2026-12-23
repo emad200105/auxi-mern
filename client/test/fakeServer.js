@@ -32,13 +32,15 @@ export function fakeServer(ownAnswers) {
     'GET /api/reviews': reply(200, { cards: [], dueCount: 0, againInSeconds: null }),
     'GET /api/tasks': reply(200, { tasks: [] }),
     'GET /api/events/next': reply(200, { events: [] }),
+    'GET /api/timer': reply(200, { timer: null }),
     ...ownAnswers,
   };
   const requests = [];
 
   globalThis.fetch = vi.fn(async (path, { method = 'GET', body } = {}) => {
     const sent = typeof body === 'string' ? JSON.parse(body) : body;
-    requests.push({ method, path, body: sent });
+    // The frame around every page looks at the timer, which no test wants to count.
+    if (path !== '/api/timer' || method !== 'GET') requests.push({ method, path, body: sent });
     const answer = answers[`${method} ${path}`];
     if (!answer) throw new Error(`No answer for ${method} ${path}`);
     const result = await (typeof answer === 'function' ? answer(sent) : answer);

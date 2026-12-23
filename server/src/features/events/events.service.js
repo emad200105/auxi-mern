@@ -3,6 +3,7 @@ import { AppError, found } from '../../shared/errors.js';
 import { discardPicture, replacePicture } from '../../shared/pictures.js';
 import { realDay } from '../../shared/text.js';
 import { onAccountDelete } from '../accounts/accounts.service.js';
+import { awardPoints } from '../points/points.service.js';
 import { CalendarEvent } from './event.model.js';
 
 const maxEvents = 5000;
@@ -44,7 +45,8 @@ export async function addEvent(user, event) {
   if ((await CalendarEvent.countDocuments({ owner: user._id })) >= maxEvents) {
     throw new AppError(400, 'too_many_events', 'You can have up to 5,000 events.');
   }
-  return toEvent(await CalendarEvent.create({ ...event, owner: user._id }));
+  const added = await CalendarEvent.create({ ...event, owner: user._id });
+  return { event: toEvent(added), earned: await awardPoints(user, 'event', added._id) };
 }
 
 export async function changeEvent(user, eventId, event) {

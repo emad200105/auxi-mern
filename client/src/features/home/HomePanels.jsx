@@ -4,7 +4,26 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { counted } from '../../lib/counted.js';
 import { EventList } from '../calendar/EventList.jsx';
 import { useNextEvents } from '../calendar/useEvents.js';
+import { TimerFace } from '../timer/TimerFace.jsx';
+import { useTimer } from '../timer/useTimer.js';
 import { groupOf, groups, useTasks } from '../tasks/useTasks.js';
+
+export function TimerPanel() {
+  const query = useTimer();
+  return (
+    <section
+      aria-labelledby="home-timer"
+      className="flex min-w-0 flex-col justify-between gap-4 rounded-desk border-2 border-ink bg-sky p-5.5"
+    >
+      <h2 id="home-timer" className="text-lg leading-tight font-semibold">
+        Focus timer
+      </h2>
+      <Loaded query={query} loading="Getting your timer">
+        {(timer) => <TimerFace timer={timer} />}
+      </Loaded>
+    </section>
+  );
+}
 
 export function TasksPanel() {
   const query = useTasks();

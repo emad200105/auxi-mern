@@ -1,3 +1,5 @@
+import { tellEarned } from './earned.js';
+
 export class ApiError extends Error {
   constructor({ status, code, message, fields = {} }) {
     super(message);
@@ -71,5 +73,6 @@ export async function api(path, { method = 'GET', body, changesLogin = false } =
     throw new ApiError({ code: 'cancelled', message: 'You are no longer logged in.' });
   }
   if (failure) throw failure;
+  if (data?.earned) tellEarned(data.earned);
   return data;
 }

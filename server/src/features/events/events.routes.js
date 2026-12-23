@@ -28,7 +28,7 @@ export function eventRoutes() {
   });
 
   router.post('/', validateBody(eventSchema), async (req, res) => {
-    res.status(201).json({ event: await addEvent(req.user, req.body) });
+    res.status(201).json(await addEvent(req.user, req.body));
   });
 
   // Always the whole event, so what is left out becomes empty.

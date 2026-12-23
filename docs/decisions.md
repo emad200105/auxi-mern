@@ -121,6 +121,30 @@ makes it.
 | If only the picture fails to save, the event stays and the page says so | The typed text is worth more than the picture | |
 | Days in the month view show dots on a phone and names on a computer | There is no room for names on a phone | One tap to see them |
 
+## Focus timer
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| The server keeps the timer | It survives a reload, another page and another device, and points cannot be claimed for time that did not pass | It needs a connection to start and pause |
+| The server says how much is left, not when it ends | The clock of a phone or computer can be wrong | |
+| 5, 10 or 25 minutes, as in the original | Few choices make it easy to start | No own lengths |
+| One timer for each person | Two at once would earn twice for the same time | |
+| A timer that ended while Auxi was closed counts at the next visit | The time was real | |
+| A paused timer is dropped after a day | Nobody comes back to it | |
+| The end is told by a message in the app and in the title of the tab, without a sound | Sounds disturb a library | It is easy to miss when Auxi is not in sight |
+
+## Points
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Timer: 1 for each minute, without a limit | Real time is the limit | |
+| Flashcard review 1 (30 a day), note 1 (5), event 3 (9), post 10 (10), comment 1 (5) | The first version had no limits, so points could be collected without studying | The rules need explaining, so the app says when a limit is reached |
+| A card earns at most once a day | Undo and rate again would otherwise earn without end | |
+| Deleting something keeps its points | The limits already stop abuse, and losing points feels unfair | |
+| A day follows the time zone of the person | Midnight should be their midnight | Changing the time zone can give a second start of the day |
+| Trouble with the points never spoils a save | The note matters more than the point | A point can get lost |
+| Practice, tasks and adding many cards earn nothing | They could be repeated without end | |
+
 ## Code
 
 | Choice | Why | What it costs |
@@ -135,4 +159,5 @@ makes it.
 | The server says in how many seconds a missed card returns, not at what time | The clock of a phone or computer can be wrong | |
 | After a deck or card changes, everything about flashcards is loaded again; after a rating, pages load again when they are opened | Simple, and the numbers on every page stay right | A few more small requests |
 | Home asks for its preview card separately from the review | A review always starts with a fresh list | One more small request |
+| The answer to a change also says what it earned, and one place in the website shows it | No page has to think about points | |
 | Accounts can register a clean-up that runs when they are deleted, before and after | A feature can add data without the account code knowing it, and nothing is left behind | A clean-up must be safe to run twice |

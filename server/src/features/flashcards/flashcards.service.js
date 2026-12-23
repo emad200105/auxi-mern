@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dayIn } from '../../shared/days.js';
 import { AppError, found } from '../../shared/errors.js';
 import { onAccountDelete } from '../accounts/accounts.service.js';
+import { awardPoints } from '../points/points.service.js';
 import { Card } from './card.model.js';
 import { Deck } from './deck.model.js';
 import { againMinutes, choices, isDue, newSchedule, nextReview } from './schedule.js';
@@ -204,7 +205,9 @@ export async function reviewCard(user, cardId, choice) {
       },
     ));
   if (!rated) throw new AppError(409, 'not_due', 'This card is not due yet.');
-  return { ratingId };
+  // Once a day for each card, also if a rating is undone.
+  const earned = await awardPoints(user, 'review', `${card._id} ${moment.today}`);
+  return { ratingId, earned };
 }
 
 // `ratingId` is what the rating answered with. If it is no longer the card's, that rating

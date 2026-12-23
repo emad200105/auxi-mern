@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, Grid2x2, House, Layers, Menu, NotebookPen, Settings } from 'lucide-react';
+import { BookOpen, CalendarDays, Grid2x2, House, Layers, Menu, NotebookPen, Settings, Timer } from 'lucide-react';
 
 // The menu. A phone's bar has room for five, so there the pages of a group are behind one
 // item, its hub. Add a page here once it exists.
@@ -9,6 +9,7 @@ export const navigation = [
   { label: 'Notes', to: '/notes', icon: NotebookPen, group: 'study' },
   { label: 'Tasks', to: '/tasks', icon: Grid2x2, group: 'study' },
   { label: 'Calendar', to: '/calendar', icon: CalendarDays, group: 'study' },
+  { label: 'Focus timer', to: '/timer', icon: Timer, group: 'study' },
   { label: 'More', to: '/more', icon: Menu, hubOf: 'more' },
   { label: 'Settings', to: '/settings', icon: Settings, group: 'more' },
 ];
