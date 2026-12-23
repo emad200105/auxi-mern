@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/Button.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { Dialog } from '../../components/Dialog.jsx';
@@ -10,23 +10,18 @@ import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { TextLink } from '../../components/TextLink.jsx';
 import { api } from '../../lib/api.js';
 import { counted } from '../../lib/counted.js';
+import { useFlash } from '../../lib/useFlash.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { CardForm } from './CardForm.jsx';
 import { CardList } from './CardList.jsx';
 import { DeckForm } from './DeckForm.jsx';
-import { ignoreMissing } from './missing.js';
+import { ignoreMissing } from '../../lib/missing.js';
 import { useDeck, useRefreshFlashcards } from './useFlashcards.js';
 
 function Deck({ deck, cards }) {
   const refresh = useRefreshFlashcards();
   const navigate = useNavigate();
-  // Set by the page that adds many cards. Taken out of the browser's history at once, so
-  // it is not said again after Back or a reload.
-  const { pathname, state } = useLocation();
-  const [addedCount] = useState(state?.addedCount);
-  useEffect(() => {
-    if (state) navigate(pathname, { replace: true, state: null });
-  }, [state, pathname, navigate]);
+  const flash = useFlash();
   // Which dialog is open: 'rename', 'delete' or none.
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
@@ -61,13 +56,7 @@ function Deck({ deck, cards }) {
         </div>
       </header>
 
-      {addedCount !== undefined && (
-        <StatusMessage kind="success">
-          {addedCount > 0
-            ? `${counted(addedCount, 'card')} added.`
-            : 'All of these cards were already in this deck.'}
-        </StatusMessage>
-      )}
+      {flash && <StatusMessage kind="success">{flash}</StatusMessage>}
 
       <div className="flex flex-wrap items-start gap-5.5">
         <div className="min-w-0 flex-[1_1_20rem]">

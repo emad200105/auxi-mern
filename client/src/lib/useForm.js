@@ -44,7 +44,8 @@ export function useForm({ initialValues, send }) {
     }
   }
 
-  function change({ target: { name, value } }) {
+  function change({ target: { name, type, checked, value: text } }) {
+    const value = type === 'checkbox' ? checked : text;
     editedWhileBusy.current = true;
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
@@ -57,6 +58,7 @@ export function useForm({ initialValues, send }) {
     busy,
     result,
     formProps: { ref: formRef, onSubmit: submit, noValidate: true },
+    checkProps: (name) => ({ name, checked: values[name], onChange: change }),
     fieldProps: (name) => ({ name, value: values[name], error: errors[name], onChange: change }),
   };
 }

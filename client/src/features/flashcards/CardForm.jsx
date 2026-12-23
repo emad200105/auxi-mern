@@ -4,7 +4,7 @@ import { Field } from '../../components/Field.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
-import { explainMissing } from './missing.js';
+import { explainMissing } from '../../lib/missing.js';
 import { useRefreshFlashcards } from './useFlashcards.js';
 
 const empty = { front: '', back: '' };

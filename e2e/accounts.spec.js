@@ -10,6 +10,13 @@ import {
   registerDirectly,
 } from './helpers.js';
 
+// On a phone, Settings is behind More.
+async function openSettings(page) {
+  const more = page.getByRole('link', { name: 'More' });
+  if (await more.isVisible()) await more.click();
+  await page.locator('a:visible', { hasText: 'Settings' }).click();
+}
+
 async function logInThroughForm(page, { email, password: typed }) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(typed);
@@ -46,7 +53,7 @@ test('register, change name, log out, log in, delete account', async ({ page }) 
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(heading(page, `Hello, ${person.displayName}`)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await openSettings(page);
   await page.getByLabel('Display name').fill(newName);
   await page.getByRole('button', { name: 'Save profile' }).click();
   await expect(page.getByText('Profile saved.').first()).toBeVisible();
@@ -57,7 +64,7 @@ test('register, change name, log out, log in, delete account', async ({ page }) 
   await logInThroughForm(page, person);
   await expect(heading(page, `Hello, ${newName}`)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Delete account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await dialog.getByLabel('Your display name').fill(newName);

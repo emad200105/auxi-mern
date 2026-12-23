@@ -22,6 +22,7 @@ makes it.
 | "Study desk" style: white pages, ink outlines, yellow, coral and sky | It suits a study app and is easy to remember | Busy screens need restraint with colour |
 | Text on a colour is always ink | It stays readable for everyone | No coloured text |
 | Quieter grey text only on white | On grey or a colour its contrast would be too low | |
+| On a phone the bar has five places, so study pages are behind Study and the rest behind More | More than five would be too small to tap | One more tap on a phone |
 | Offset shadows only on flashcards | They make the main feature stand out | |
 | A page that chooses its own focus, such as a review with its question, wins over the general rule | The general rule puts the focus at the top of a new page | |
 | A button that is working keeps the keyboard focus and ignores presses | Switching it off would throw keyboard users back to the top of the page | A little more code in the button |
@@ -84,6 +85,20 @@ makes it.
 | Clearing the form after each card, with the cursor back in Front | Cards are usually added many at a time | |
 | A deck shows 50 cards at a time | Thousands at once make the page slow | A button to press for more |
 | At most 100 decks and 5,000 cards per person | It protects the small free database | Very heavy users would reach it |
+
+## Notes
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Plain text, up to 20,000 characters, with line breaks kept | It is enough for study notes and easy to search | No headings, lists or pictures |
+| A note is private until the person switches sharing on | The original let every follower read everything | One more step to share |
+| The page says that anyone can follow, so a shared note is as good as public | People should know before they share | |
+| Sharing a note does not count as editing it | The list shows what was last worked on | |
+| Search looks for the words exactly as typed, in titles and texts | Nobody has to know special signs | It does not find other forms of a word |
+| Saving is a button, not automatic | It is clear what is saved | Leaving without saving is possible, see the next line |
+| Unsaved text is kept while the app stays open, and is back when the note is opened again | Nothing is lost by a tap on the menu | Closing the tab loses it, so the browser asks first |
+| If a note is changed in two places, the last save wins | Merging texts is a big feature of its own | An older change can be overwritten |
+| Up to 1,000 notes, listed 50 at a time | It protects the small free database and keeps the page fast | |
 
 ## Code
 

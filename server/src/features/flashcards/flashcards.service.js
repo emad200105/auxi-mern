@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { dayIn } from '../../shared/days.js';
-import { AppError } from '../../shared/errors.js';
+import { AppError, found } from '../../shared/errors.js';
 import { onAccountDelete } from '../accounts/accounts.service.js';
 import { Card } from './card.model.js';
 import { Deck } from './deck.model.js';
@@ -22,12 +22,6 @@ const dueFilter = ({ now, today }) => ({
   dueDay: { $lte: today },
   againAt: { $not: { $gt: now } },
 });
-
-// Someone else's deck or card is missing too, so nobody can find out that it exists.
-function found(item) {
-  if (!item) throw new AppError(404, 'not_found', 'Not found');
-  return item;
-}
 
 const toDeck = (deck) => ({ id: String(deck._id), name: deck.name });
 

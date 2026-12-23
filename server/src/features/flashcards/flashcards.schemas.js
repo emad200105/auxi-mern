@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { oneLine } from '../../shared/text.js';
 import { choices } from './schedule.js';
 
-const nameMessage = 'Name your deck.';
 const sideMessage = 'Write something here.';
 
 // Line breaks and the spaces in front of a line stay, because a card can hold code.
@@ -16,10 +16,7 @@ const side = z
   .pipe(z.string().min(1, sideMessage).max(1000, 'Use at most 1,000 characters.'));
 
 export const deckSchema = z.object({
-  name: z
-    .string(nameMessage)
-    .transform((name) => name.trim().replace(/\s+/g, ' '))
-    .pipe(z.string().min(1, nameMessage).max(60, 'Use at most 60 characters.')),
+  name: oneLine({ missing: 'Name your deck.', max: 60 }),
 });
 
 export const cardSchema = z.object({ front: side, back: side });

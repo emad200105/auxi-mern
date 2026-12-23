@@ -1,22 +1,28 @@
-import { NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
 import { navigation } from './navigation.js';
 
-function MenuLink({ label, to, icon: Icon }) {
+const isAt = (pathname, to) => pathname === to || pathname.startsWith(`${to}/`);
+
+function MenuLink({ label, to, icon: Icon, group, hubOf }) {
+  const { pathname } = useLocation();
+  // On a phone the hub stands for all the pages of its group.
+  const isActive =
+    isAt(pathname, to) ||
+    (hubOf && navigation.some((item) => item.group === hubOf && isAt(pathname, item.to)));
+
   return (
-    <li className="max-desk:flex-1">
-      <NavLink
+    <li className={`max-desk:flex-1 ${group ? 'max-desk:hidden' : ''} ${hubOf ? 'desk:hidden' : ''}`}>
+      <Link
         to={to}
-        end={to === '/'}
-        className={({ isActive }) =>
-          `flex min-h-11 items-center rounded-desk no-underline max-desk:min-h-13 max-desk:flex-col max-desk:justify-center max-desk:gap-0.5 max-desk:text-[13px] max-desk:leading-tight desk:gap-3 desk:px-3.5 ${
-            isActive ? 'bg-ink font-semibold text-white' : 'font-medium hover:bg-ink/10'
-          }`
-        }
+        aria-current={isActive ? 'page' : undefined}
+        className={`flex min-h-11 items-center rounded-desk no-underline max-desk:min-h-13 max-desk:flex-col max-desk:justify-center max-desk:gap-0.5 max-desk:text-[13px] max-desk:leading-tight desk:gap-3 desk:px-3.5 ${
+          isActive ? 'bg-ink font-semibold text-white' : 'font-medium hover:bg-ink/10'
+        }`}
       >
         <Icon aria-hidden="true" size={20} className="shrink-0" />
         {label}
-      </NavLink>
+      </Link>
     </li>
   );
 }

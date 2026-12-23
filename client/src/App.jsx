@@ -10,7 +10,10 @@ import { DeckPage } from './features/flashcards/DeckPage.jsx';
 import { DecksPage } from './features/flashcards/DecksPage.jsx';
 import { PracticePage } from './features/flashcards/PracticePage.jsx';
 import { ReviewPage } from './features/flashcards/ReviewPage.jsx';
+import { NewNotePage, NotePage } from './features/notes/NotePage.jsx';
+import { NotesPage } from './features/notes/NotesPage.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
+import { HubPage } from './layout/HubPage.jsx';
 import { useStartAtTop } from './layout/useStartAtTop.js';
 
 export function App() {
@@ -31,6 +34,11 @@ export function App() {
           <Route path="/flashcards/:deckId/add" element={<AddManyPage />} />
           <Route path="/flashcards/:deckId/practice" element={<PracticePage />} />
           <Route path="/flashcards/:deckId" element={<DeckPage />} />
+          <Route path="/notes" element={<NotesPage />} />
+          <Route path="/notes/new" element={<NewNotePage />} />
+          <Route path="/notes/:noteId" element={<NotePage />} />
+          <Route path="/study" element={<HubPage group="study" />} />
+          <Route path="/more" element={<HubPage group="more" />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

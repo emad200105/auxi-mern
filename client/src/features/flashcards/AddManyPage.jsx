@@ -13,7 +13,7 @@ import { counted } from '../../lib/counted.js';
 import { useForm } from '../../lib/useForm.js';
 import { useIsOpen } from '../../lib/useIsOpen.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
-import { explainMissing } from './missing.js';
+import { explainMissing } from '../../lib/missing.js';
 import { readCards } from './readCards.js';
 import { useDeck, useRefreshFlashcards } from './useFlashcards.js';
 
@@ -85,7 +85,11 @@ function AddMany({ deck, existingCards, onFailed }) {
           body: { cards },
         }).catch(explainMissing('deck'));
         refresh();
-        if (isOpen()) navigate(`/flashcards/${deck.id}`, { state: { addedCount } });
+        const flash =
+          addedCount > 0
+            ? `${counted(addedCount, 'card')} added.`
+            : 'All of these cards were already in this deck.';
+        if (isOpen()) navigate(`/flashcards/${deck.id}`, { state: { flash } });
       } catch (error) {
         // Perhaps the cards did arrive and only the answer got lost. The preview then
         // shows that they will be skipped, as the server does too.

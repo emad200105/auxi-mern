@@ -1,4 +1,4 @@
-// A deck or card can be deleted in another tab or on another device.
+// Something can be deleted in another tab or on another device.
 
 const isMissing = (error) => error.code === 'not_found';
 

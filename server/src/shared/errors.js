@@ -9,6 +9,12 @@ export class AppError extends Error {
   }
 }
 
+// Someone else's item is missing too, so nobody can find out that it exists.
+export function found(item) {
+  if (!item) throw new AppError(404, 'not_found', 'Not found');
+  return item;
+}
+
 export function notFound(req, res, next) {
   next(new AppError(404, 'not_found', 'Not found'));
 }

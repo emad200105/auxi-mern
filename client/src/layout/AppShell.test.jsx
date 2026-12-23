@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 import { fakeServer, reply, sam } from '../../test/fakeServer.js';
@@ -47,4 +47,16 @@ test('the skip link comes first and leads to the content', async () => {
   const skipLink = screen.getByRole('link', { name: 'Skip to content' });
   expect(skipLink).toHaveFocus();
   expect(skipLink).toHaveAttribute('href', `#${screen.getByRole('main').id}`);
+});
+
+test('on a phone, Study stands for its pages and lists them', async () => {
+  await openApp('/study');
+  const main = within(screen.getByRole('main'));
+  expect(main.getByRole('link', { name: 'Notes' })).toHaveAttribute('href', '/notes');
+  expect(main.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+
+  await userEvent.click(main.getByRole('link', { name: 'Notes' }));
+  const menu = within(screen.getByRole('navigation', { name: 'Main' }));
+  expect(menu.getByRole('link', { name: 'Study' })).toHaveAttribute('aria-current', 'page');
+  expect(menu.getByRole('link', { name: 'More' })).not.toHaveAttribute('aria-current');
 });

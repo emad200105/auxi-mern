@@ -7,7 +7,7 @@ The original is kept on the
 [`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original).
 
 **The rebuild is under way.** Today you can create an account, make flashcards and review
-them with spaced repetition. The other study tools come next.
+them with spaced repetition, and write notes. More comes step by step.
 
 ![Reviewing a flashcard](docs/images/review.png)
 
@@ -23,7 +23,7 @@ them with spaced repetition. The other study tools come next.
 | --- | --- | --- |
 | 1 | Accounts, settings and the look of the app | Built |
 | 2 | Flashcards with spaced repetition | Built |
-| 3 | Notes | Not started |
+| 3 | Notes, private or shared | Built |
 | 4 | Tasks and calendar | Not started |
 | 5 | Focus timer and points | Not started |
 | 6 | People, following, blocking and rankings | Not started |
@@ -162,4 +162,3 @@ docs/           design, plan and screenshots
 
 - [Design decisions](docs/decisions.md): each choice, its reason and its cost
 - [Design of the rebuild](docs/superpowers/specs/2026-12-22-auxi-mern-rebuild-design.md)
-- [Plan for step 1](docs/superpowers/plans/2026-12-22-step-1-foundation-accounts.md)

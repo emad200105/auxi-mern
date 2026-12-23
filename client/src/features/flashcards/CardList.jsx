@@ -6,7 +6,7 @@ import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { api } from '../../lib/api.js';
 import { dayText } from '../../lib/days.js';
 import { CardForm } from './CardForm.jsx';
-import { ignoreMissing } from './missing.js';
+import { ignoreMissing } from '../../lib/missing.js';
 import { useRefreshFlashcards } from './useFlashcards.js';
 
 // A deck can hold thousands of cards, which would make the page slow.
