@@ -1,0 +1,70 @@
+# Design decisions
+
+Every choice that shaped Auxi, why it was made, and what it costs. The
+[design](superpowers/specs/2026-12-22-auxi-mern-rebuild-design.md) describes the whole
+app; this page explains the reasons. A choice is added here in the same change that
+makes it.
+
+## The project
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| A rebuild, not a line-by-line conversion | Copying the Java code would have carried its mistakes along | More work than translating |
+| The original stays on the `java-original` branch | The old version is part of the story, and `main` stays clean | One click away for a visitor |
+| Built feature by feature, each with screens, server, data and tests | There is always something working to try | Shared parts get adjusted as later features need them |
+| JavaScript, without TypeScript | One thing less to learn next to MERN | Some mistakes only show up in tests |
+| A phone and a computer layout from the same pages | Reviewers mostly use laptops, students use phones | Every screen is checked at both sizes |
+
+## Look
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| "Study desk" style: white pages, ink outlines, yellow, coral and sky | It suits a study app and is easy to remember | Busy screens need restraint with colour |
+| Text on a colour is always ink | It stays readable for everyone | No coloured text |
+| Quieter grey text only on white | On grey or a colour its contrast would be too low | |
+| Offset shadows only on flashcards | They make the main feature stand out | |
+| A button that is working keeps the keyboard focus and ignores presses | Switching it off would throw keyboard users back to the top of the page | A little more code in the button |
+| Deleting always asks first, even for a picture | Nothing is lost by a slip | One extra click |
+
+## Accounts
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| People are shown by display name, never by email | The original showed everyone's email | People pick one more thing when registering |
+| The login lives on the server; the browser only holds a cookie scripts cannot read | A stolen script cannot take the login, and it can be ended at any time | A database read for each request |
+| Passwords are hashed with Argon2id | Nobody can read them, not even the owner of the database | Logging in takes a moment of work |
+| "Email or password is incorrect", always the same and equally slow | It does not reveal who has an account | Less helpful to someone who mistyped their email |
+| Registering does say that an email is taken | Without email sending there is no other way to tell the person | It reveals that an account exists; attempts are limited |
+| Changing the password ends every other login | It locks out someone who knew the old one | Other devices have to log in again |
+| No "forgot password" yet | It needs a service that sends emails | A forgotten password cannot be recovered, and the login page says so |
+| Limits: 10 logins per email and 50 per address in 15 minutes, 10 registrations an hour, 20 pictures an hour, 10 password changes or deletion attempts in 15 minutes | They stop guessing and abuse | People behind one address share the address limits. Counts are kept in memory, so a restart resets them |
+| Names that look the same count as the same, ignoring capitals and hidden characters | Nobody can pretend to be someone else | Hidden characters stay allowed, because some Bengali and Persian names and some emoji need them, so they can pad a very short name |
+| Pictures are re-made as WebP of at most 512 pixels | It removes hidden data such as the location, and anything that is not a picture | Animated pictures keep only their first frame |
+| Someone else's item answers "not found", the same as a missing one | Nobody can find out that it exists | |
+
+## Flashcards
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Spaced repetition is part of flashcards | The original kept a separate list of topics with fixed weekdays | The weekday groups are gone |
+| A simpler version of the SM-2 method ([the rules](../server/src/features/flashcards/schedule.js)) | It is well known, works, and can be explained in a minute | Less exact than newer methods |
+| A card is due from the start of its day, in the person's time zone | An evening session would otherwise hide cards until the next evening | A card can come back after a little less than a full day |
+| Only a due card can be rated | Rating early would stretch the waits, and a double click cannot count twice | No extra practice for the schedule; cards can still be read |
+| After Again a card waits 10 minutes and starts over | Seeing it at once only tests short memory | The person may have to wait for the last cards |
+| Editing a card keeps its schedule | Fixing a typo should not reset months of reviews | A card changed into a new question keeps its old wait |
+| Decks and cards are found by id, so two decks may share a name | The original used names, and mixed things up | |
+| Text only, up to 1,000 characters a side, with line breaks kept | Short cards work best, and code stays readable | No pictures or formatting on cards |
+| At most 100 decks and 5,000 cards per person | It protects the small free database | Very heavy users would reach it |
+
+## Code
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Folders by feature on both sides | Everything about notes sits together | |
+| Routes handle the request, services hold the rules | The rules can be read and tested in one place | One more file per feature |
+| Server tests live in `server/test/` | One obvious place, away from the running code | They are not next to what they test |
+| Unique names and emails are decided by database indexes | Checking first and saving after can go wrong when two people are quick | |
+| Tests use a real MongoDB | Indexes and queries are part of what can break | MongoDB must run during the tests |
+| Every request belongs to the login that sent it | A slow answer can never show one person's data to the next | A small layer around `fetch` |
+| One server gives out the API and the website | One address keeps the login cookie simple and safe | They are updated together |
+| Accounts can register a clean-up that runs when they are deleted, before and after | A feature can add data without the account code knowing it, and nothing is left behind | A clean-up must be safe to run twice |

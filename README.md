@@ -129,5 +129,6 @@ docs/           design, plan and screenshots
 
 ## More
 
+- [Design decisions](docs/decisions.md): each choice, its reason and its cost
 - [Design of the rebuild](docs/superpowers/specs/2026-12-22-auxi-mern-rebuild-design.md)
 - [Plan for step 1](docs/superpowers/plans/2026-12-22-step-1-foundation-accounts.md)
