@@ -7,6 +7,7 @@ import { RequireAccount } from './features/accounts/RequireAccount.jsx';
 import { SettingsPage } from './features/accounts/SettingsPage.jsx';
 import { DeckPage } from './features/flashcards/DeckPage.jsx';
 import { DecksPage } from './features/flashcards/DecksPage.jsx';
+import { ReviewPage } from './features/flashcards/ReviewPage.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
 import { useStartAtTop } from './layout/useStartAtTop.js';
 
@@ -23,6 +24,8 @@ export function App() {
         <Route element={<RequireAccount />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/flashcards" element={<DecksPage />} />
+          <Route path="/flashcards/review" element={<ReviewPage />} />
+          <Route path="/flashcards/:deckId/review" element={<ReviewPage />} />
           <Route path="/flashcards/:deckId" element={<DeckPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>

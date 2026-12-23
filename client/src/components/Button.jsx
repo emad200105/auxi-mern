@@ -9,6 +9,8 @@ const variants = {
   plain: 'bg-white text-ink hover:bg-grey',
   // The one thing on a page to do next.
   accent: 'bg-coral text-ink hover:bg-coral/80',
+  yellow: 'bg-yellow text-ink hover:bg-yellow/80',
+  sky: 'bg-sky text-ink hover:bg-sky/80',
   danger: 'bg-coral text-ink hover:bg-coral/80',
 };
 

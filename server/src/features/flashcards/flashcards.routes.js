@@ -59,7 +59,8 @@ export function flashcardRoutes() {
   });
 
   router.post('/cards/:id/review', validateBody(reviewSchema), async (req, res) => {
-    res.json(await reviewCard(req.user, req.params.id, req.body.choice));
+    await reviewCard(req.user, req.params.id, req.body.choice);
+    res.status(204).end();
   });
 
   return router;

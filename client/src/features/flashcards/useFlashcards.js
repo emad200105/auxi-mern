@@ -19,6 +19,28 @@ export function useDeck(deckId) {
   });
 }
 
+// The cards that are due, in one deck or in all. `drop()` takes the first one away once
+// it is rated, and gets the next ones when the last is gone.
+export function useReviews(deckId) {
+  const queryClient = useQueryClient();
+  const queryKey = [flashcards, 'reviews', deckId ?? 'all'];
+  const query = useQuery({
+    queryKey,
+    queryFn: () => api(deckId ? `/reviews?deck=${encodeURIComponent(deckId)}` : '/reviews'),
+    // Loading again by itself could swap the card while the person is thinking.
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+
+  function drop() {
+    const { cards, dueCount } = query.data;
+    const rest = { cards: cards.slice(1), dueCount: dueCount - 1, againInSeconds: null };
+    queryClient.setQueryData(queryKey, rest);
+    if (rest.cards.length === 0) query.refetch();
+  }
+  return { ...query, drop };
+}
+
 // To be called after a change. What is on screen loads again right away, the rest when
 // it is next shown.
 export function useRefreshFlashcards() {

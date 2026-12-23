@@ -1,0 +1,223 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { failure, fakeServer, offline, reply, sam } from '../../../test/fakeServer.js';
+import { renderApp } from '../../../test/renderApp.jsx';
+
+const comesBack = { again: '10 min', hard: '1 day', good: '3 days', easy: '8 days' };
+const card = (id) => ({ id, front: `Q${id}`, back: `A${id}`, deckName: 'HTTP', comesBack });
+const batch = (cards, { dueCount = cards.length, againInSeconds = null } = {}) =>
+  reply(200, { cards, dueCount, againInSeconds });
+const saved = reply(204);
+
+// The same words are also in the page's live region, outside <main>.
+const inPage = (text) => screen.findByText(text, { selector: 'main *' });
+const button = (name) => screen.getByRole('button', { name });
+
+afterEach(() => vi.useRealTimers());
+
+// `batches` are what the server gives each time the cards are loaded; the last one stays.
+async function openReview(batches, answers, address = '/flashcards/review') {
+  const path = address.startsWith('/flashcards/d1') ? '/api/reviews?deck=d1' : '/api/reviews';
+  const left = [...batches];
+  const server = fakeServer({
+    'GET /api/account': reply(200, { account: sam }),
+    [`GET ${path}`]: () => (left.length > 1 ? left.shift() : left[0]),
+    ...answers,
+  });
+  const app = renderApp(address);
+  await screen.findByRole('heading', { level: 1, name: 'Review' });
+  const ratings = () =>
+    server.requests.filter(({ method }) => method === 'POST').map(({ path: to, body }) => [to, body.choice]);
+  return { ...server, ...app, ratings };
+}
+
+describe('Reviewing', () => {
+  test('hides the answer and the choices until asked for', async () => {
+    await openReview([batch([card(1), card(2)])]);
+
+    expect(await screen.findByText('Q1')).toBeInTheDocument();
+    expect(screen.getByText('2 left')).toBeInTheDocument();
+    expect(screen.getByText('HTTP')).toBeInTheDocument();
+    expect(screen.queryByText('A1')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Good/ })).not.toBeInTheDocument();
+
+    await userEvent.click(button('Show answer'));
+
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    ['Again, 10 min', 'Hard, 1 day', 'Good, 3 days', 'Easy, 8 days'].forEach((name) =>
+      expect(button(name)).toBeInTheDocument(),
+    );
+  });
+
+  test('goes on to the next card, and to the next batch', async () => {
+    const { ratings } = await openReview([batch([card(1)], { dueCount: 2 }), batch([card(2)]), batch([])], {
+      'POST /api/cards/1/review': saved,
+      'POST /api/cards/2/review': saved,
+    });
+
+    await screen.findByText('Q1');
+    await userEvent.click(button('Show answer'));
+    await userEvent.click(button(/^Good/));
+    expect(await screen.findByText('Q2')).toBeInTheDocument();
+    expect(screen.queryByText('A2')).not.toBeInTheDocument();
+    await userEvent.click(button('Show answer'));
+    await userEvent.click(button(/^Easy/));
+
+    expect(await inPage('Done for now. You reviewed 2 cards.')).toBeInTheDocument();
+    expect(ratings()).toEqual([
+      ['/api/cards/1/review', 'good'],
+      ['/api/cards/2/review', 'easy'],
+    ]);
+  });
+
+  test('of one deck asks for that deck and leads back to it', async () => {
+    await openReview([batch([card(1)])], {}, '/flashcards/d1/review');
+
+    expect(await screen.findByText('Q1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the deck' })).toHaveAttribute(
+      'href',
+      '/flashcards/d1',
+    );
+  });
+
+  test('with nothing due says so and leads back', async () => {
+    await openReview([batch([])]);
+
+    expect(await screen.findByText('Nothing is due right now.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All decks' })).toHaveAttribute('href', '/flashcards');
+  });
+
+  test('of a deck that was deleted says so', async () => {
+    const missing = failure(404, 'not_found', 'Not found');
+    await openReview([missing], {}, '/flashcards/d1/review');
+
+    expect(await screen.findByText("This deck doesn't exist any more.")).toBeInTheDocument();
+  });
+
+  test('moves the focus to the question and to the answer', async () => {
+    await openReview([batch([card(1)])]);
+
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Q1'));
+    await userEvent.click(button('Show answer'));
+    expect(document.activeElement).toHaveTextContent('A1');
+  });
+});
+
+describe('With the keyboard', () => {
+  test('Space shows the answer and 1 to 4 choose', async () => {
+    const { ratings } = await openReview([batch([1, 2, 3, 4].map(card)), batch([])], {
+      'POST /api/cards/1/review': saved,
+      'POST /api/cards/2/review': saved,
+      'POST /api/cards/3/review': saved,
+      'POST /api/cards/4/review': saved,
+    });
+
+    for (const key of ['1', '2', '3', '4']) {
+      await screen.findByText(`Q${key}`);
+      await userEvent.keyboard(' ');
+      expect(screen.getByText(`A${key}`)).toBeInTheDocument();
+      await userEvent.keyboard(key);
+    }
+
+    await inPage('Done for now. You reviewed 4 cards.');
+    expect(ratings().map(([, choice]) => choice)).toEqual(['again', 'hard', 'good', 'easy']);
+  });
+
+  test('numbers do nothing before the answer shows, and a second Space rates nothing', async () => {
+    const { ratings } = await openReview([batch([card(1)])], { 'POST /api/cards/1/review': saved });
+    await screen.findByText('Q1');
+
+    await userEvent.keyboard('3');
+    expect(screen.queryByText('A1')).not.toBeInTheDocument();
+    await userEvent.keyboard('  ');
+
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    expect(ratings()).toEqual([]);
+  });
+
+  test('holding a key, or using it with Ctrl, rates nothing', async () => {
+    const { ratings } = await openReview([batch([card(1)])], { 'POST /api/cards/1/review': saved });
+    await screen.findByText('Q1');
+    await userEvent.keyboard(' ');
+
+    fireEvent.keyDown(document.body, { key: '3', repeat: true });
+    fireEvent.keyDown(document.body, { key: '3', ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: '3', metaKey: true });
+    fireEvent.keyDown(document.body, { key: '3', altKey: true });
+
+    expect(ratings()).toEqual([]);
+  });
+
+  test('pressing twice quickly rates one card', async () => {
+    let answer;
+    const { ratings } = await openReview([batch([card(1), card(2)])], {
+      'POST /api/cards/1/review': () => new Promise((resolve) => (answer = resolve)),
+    });
+    await screen.findByText('Q1');
+    await userEvent.keyboard(' 33');
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    await act(async () => answer(saved));
+
+    await screen.findByText('Q2');
+    expect(ratings()).toHaveLength(1);
+  });
+});
+
+describe('When something goes wrong', () => {
+  test('a rating that fails keeps the card, and can be repeated', async () => {
+    const { answers } = await openReview([batch([card(1)]), batch([])], {
+      'POST /api/cards/1/review': offline,
+    });
+    await screen.findByText('Q1');
+    await userEvent.click(button('Show answer'));
+    await userEvent.click(button(/^Good/));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach Auxi.');
+    expect(screen.getByText('A1')).toBeInTheDocument();
+
+    answers['POST /api/cards/1/review'] = saved;
+    await userEvent.click(button(/^Good/));
+    expect(await inPage('Done for now. You reviewed 1 card.')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['rated', failure(409, 'not_due', 'This card is not due yet.')],
+    ['deleted', failure(404, 'not_found', 'Not found')],
+  ])('a card already %s in another tab is skipped', async (_, answer) => {
+    await openReview([batch([card(1), card(2)])], { 'POST /api/cards/1/review': answer });
+    await screen.findByText('Q1');
+    await userEvent.keyboard(' 3');
+
+    expect(await screen.findByText('Q2')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('cards that cannot be loaded can be tried again', async () => {
+    await openReview([offline, batch([card(1)])]);
+    await screen.findByRole('alert');
+
+    await userEvent.click(button('Try again'));
+
+    expect(await screen.findByText('Q1')).toBeInTheDocument();
+  });
+});
+
+test('a missed card comes back by itself', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const waiting = batch([], { againInSeconds: 600 });
+  await openReview([batch([card(1)]), waiting, batch([card(1)])], { 'POST /api/cards/1/review': saved });
+  await screen.findByText('Q1');
+  fireEvent.click(button('Show answer'));
+  fireEvent.click(button(/^Again/));
+
+  expect(await inPage('Done for now. You reviewed 1 card.')).toBeInTheDocument();
+  expect(
+    screen.getByText('Missed cards come back in about 10 minutes. They appear here by themselves.'),
+  ).toBeInTheDocument();
+
+  await act(() => vi.advanceTimersByTimeAsync(599_000));
+  expect(screen.queryByText('Q1')).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(await screen.findByText('Q1')).toBeInTheDocument();
+});

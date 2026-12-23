@@ -157,7 +157,8 @@ export async function listReviews(user, deckId) {
       comesBack: comesBack(card, moment),
     })),
     dueCount,
-    nextAgainAt: waiting?.againAt ?? null,
+    // Not a time, because the clock of the person's device can be wrong.
+    againInSeconds: waiting && Math.ceil((waiting.againAt - moment.now) / 1000),
   };
 }
 
@@ -175,8 +176,6 @@ export async function reviewCard(user, cardId, choice) {
       { ...nextReview(card, choice, moment), $inc: { reviewCount: 1 } },
     ));
   if (!rated) throw new AppError(409, 'not_due', 'This card is not due yet.');
-
-  return { dueCount: await Card.countDocuments({ owner, ...dueFilter(moment) }) };
 }
 
 onAccountDelete('flashcards', async (owner) => {
