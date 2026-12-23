@@ -54,7 +54,12 @@ makes it.
 | Editing a card keeps its schedule | Fixing a typo should not reset months of reviews | A card changed into a new question keeps its old wait |
 | Decks and cards are found by id, so two decks may share a name | The original used names, and mixed things up | |
 | Text only, up to 1,000 characters a side, with line breaks kept | Short cards work best, and code stays readable | No pictures or formatting on cards |
-| The next card appears only once the rating is saved | A lost connection can never lose a review | A short wait on a slow connection |
+| The next card appears only once the rating is saved | A lost connection can never lose a review | A short wait on a slow connection. If only the server's answer is lost, the first choice stays, whatever is pressed next |
+| "Show answer" is inside the card, the four choices below it | A double click could otherwise choose something before the answer is read | |
+| A review gets 20 cards at a time and does not load again by itself | The card never changes while someone is thinking | A card added elsewhere shows up in the next 20 |
+| The four choices have no hidden names for screen readers | People who control the page by voice say what they see | |
+| The number keys work by what they type and by their place | Some keyboards type Bengali digits there | |
+| A card cannot be typed while the last one is saved | The two would mix, and pressing Add again would save it twice | A short wait on a slow connection |
 | Nothing is chosen with Space, only with the buttons or 1 to 4 | Pressing Space twice would otherwise rate the card | |
 | Clearing the form after each card, with the cursor back in Front | Cards are usually added many at a time | |
 | A deck shows 50 cards at a time | Thousands at once make the page slow | A button to press for more |
@@ -72,5 +77,6 @@ makes it.
 | Every request belongs to the login that sent it | A slow answer can never show one person's data to the next | A small layer around `fetch` |
 | One server gives out the API and the website | One address keeps the login cookie simple and safe | They are updated together |
 | The server says in how many seconds a missed card returns, not at what time | The clock of a phone or computer can be wrong | |
-| After a change, everything about flashcards is loaded again | Simple, and the numbers on every page stay right | A few more small requests |
+| After a deck or card changes, everything about flashcards is loaded again; after a rating, pages load again when they are opened | Simple, and the numbers on every page stay right | A few more small requests |
+| Home asks for its preview card separately from the review | A review always starts with a fresh list | One more small request |
 | Accounts can register a clean-up that runs when they are deleted, before and after | A feature can add data without the account code knowing it, and nothing is left behind | A clean-up must be safe to run twice |

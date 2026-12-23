@@ -4,6 +4,7 @@ import { Field } from '../../components/Field.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
+import { explainMissing } from './missing.js';
 import { useRefreshFlashcards } from './useFlashcards.js';
 
 const empty = { front: '', back: '' };
@@ -15,22 +16,25 @@ export function CardForm({ deckId, card, onSaved }) {
   const form = useForm({
     initialValues: card ? { front: card.front, back: card.back } : empty,
     send: async (body) => {
-      try {
-        if (card) await api(`/cards/${card.id}`, { method: 'PATCH', body });
-        else await api(`/decks/${deckId}/cards`, { method: 'POST', body });
-      } catch (error) {
-        // Deleted in another tab or on another device.
-        if (error.code === 'not_found') {
-          error.message = `This ${card ? 'card' : 'deck'} doesn't exist any more.`;
-        }
-        throw error;
+      if (card) {
+        await api(`/cards/${card.id}`, { method: 'PATCH', body }).catch(explainMissing('card'));
+        await refresh();
+        return onSaved();
       }
-      await refresh();
-      if (card) return onSaved();
-      // Ready for the next card.
+      await api(`/decks/${deckId}/cards`, { method: 'POST', body }).catch(explainMissing('deck'));
+      // Not waited for, so the form is ready for the next card right away.
+      refresh();
       frontRef.current?.focus();
       return { values: empty, done: 'Card added.' };
     },
+  });
+
+  // Not while saving: what is typed then would mix with the card that is being saved.
+  const sideProps = (name) => ({
+    ...form.fieldProps(name),
+    as: 'textarea',
+    rows: 3,
+    readOnly: form.busy,
   });
 
   function saveWithKeys(event) {
@@ -42,12 +46,10 @@ export function CardForm({ deckId, card, onSaved }) {
 
   return (
     <form {...form.formProps} onKeyDown={saveWithKeys} className="flex flex-col gap-4">
-      <Field {...form.fieldProps('front')} ref={frontRef} label="Front" as="textarea" rows={3} />
+      <Field {...sideProps('front')} ref={frontRef} label="Front" />
       <Field
-        {...form.fieldProps('back')}
+        {...sideProps('back')}
         label="Back"
-        as="textarea"
-        rows={3}
         // Of no use on a phone.
         hint={
           <span className="max-desk:hidden">

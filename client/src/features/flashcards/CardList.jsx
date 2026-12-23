@@ -6,6 +6,7 @@ import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { api } from '../../lib/api.js';
 import { dayText } from '../../lib/days.js';
 import { CardForm } from './CardForm.jsx';
+import { ignoreMissing } from './missing.js';
 import { useRefreshFlashcards } from './useFlashcards.js';
 
 // A deck can hold thousands of cards, which would make the page slow.
@@ -26,7 +27,11 @@ function shortened(text) {
 
 function CardRow({ card, onEdit, onDelete }) {
   return (
-    <li className="flex flex-col gap-3 border-t-2 border-ink py-4 first:border-t-0 first:pt-0 last:pb-0">
+    <li
+      // So that the focus can go to the first card that "Show more cards" adds.
+      tabIndex={-1}
+      className="flex flex-col gap-3 border-t-2 border-ink py-4 first:border-t-0 first:pt-0 last:pb-0"
+    >
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="font-semibold wrap-anywhere whitespace-pre-wrap">{card.front}</p>
         <p className="wrap-anywhere whitespace-pre-wrap">{card.back}</p>
@@ -58,11 +63,15 @@ export function CardList({ cards }) {
     if (deletedCount > 0) listRef.current.focus();
   }, [deletedCount]);
 
+  // The button moves down or goes away, so the focus goes to the first new card.
+  useEffect(() => {
+    if (shownCount > partSize) {
+      listRef.current.querySelectorAll('li')[shownCount - partSize]?.focus();
+    }
+  }, [shownCount]);
+
   async function deleteCard() {
-    await api(`/cards/${open.card.id}`, { method: 'DELETE' }).catch((error) => {
-      // Already deleted somewhere else, which is just as good.
-      if (error.code !== 'not_found') throw error;
-    });
+    await api(`/cards/${open.card.id}`, { method: 'DELETE' }).catch(ignoreMissing);
     await refresh();
   }
 

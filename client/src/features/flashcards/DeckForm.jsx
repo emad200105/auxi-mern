@@ -3,6 +3,7 @@ import { Field } from '../../components/Field.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { api } from '../../lib/api.js';
 import { useForm } from '../../lib/useForm.js';
+import { explainMissing } from './missing.js';
 import { useRefreshFlashcards } from './useFlashcards.js';
 
 // Makes a new deck, or renames `deck` if there is one.
@@ -12,7 +13,7 @@ export function DeckForm({ deck, onSaved }) {
     initialValues: { name: deck?.name ?? '' },
     send: async (body) => {
       const { deck: saved } = deck
-        ? await api(`/decks/${deck.id}`, { method: 'PATCH', body })
+        ? await api(`/decks/${deck.id}`, { method: 'PATCH', body }).catch(explainMissing('deck'))
         : await api('/decks', { method: 'POST', body });
       await refresh();
       onSaved(saved);

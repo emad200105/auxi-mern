@@ -14,6 +14,7 @@ import { usePageTitle } from '../../lib/usePageTitle.js';
 import { CardForm } from './CardForm.jsx';
 import { CardList } from './CardList.jsx';
 import { DeckForm } from './DeckForm.jsx';
+import { ignoreMissing } from './missing.js';
 import { useDeck, useRefreshFlashcards } from './useFlashcards.js';
 
 function Deck({ deck, cards }) {
@@ -71,7 +72,7 @@ function Deck({ deck, cards }) {
           title="Delete this deck?"
           confirmLabel="Delete deck"
           cancelLabel="Keep deck"
-          onConfirm={() => api(`/decks/${deck.id}`, { method: 'DELETE' })}
+          onConfirm={() => api(`/decks/${deck.id}`, { method: 'DELETE' }).catch(ignoreMissing)}
           onConfirmed={leave}
           onClose={close}
         >

@@ -47,12 +47,12 @@ the card comes back:
 | --- | --- | --- |
 | Again | In 10 minutes | In 10 minutes, and the card starts over |
 | Hard | In 1 day | 1.2 times the last wait |
-| Good | In 1 day | 3 days the second time, then the last wait times the card's ease |
+| Good | In 1 day | At least 3 days the second time, then the last wait times the card's ease |
 | Easy | In 4 days | The last wait times the ease times 1.3 |
 
 Every card starts with an ease of 2.5. Again and Hard lower it, down to 1.3 at the least,
-and Easy raises it. Each wait is at least a day longer than the one before, and never more
-than a year. This is a simpler version of the well-known SM-2 method. The rules are in one
+and Easy raises it. Unless you press Again, each wait is at least a day longer than the one
+before, up to a year. This is a simpler version of the well-known SM-2 method. The rules are in one
 small file,
 [`schedule.js`](server/src/features/flashcards/schedule.js), and the reasons are in the
 [design decisions](docs/decisions.md#flashcards).
@@ -151,7 +151,7 @@ docs/           design, plan and screenshots
 - **Flashcards.** A card holds its own schedule. A rating is saved only if nobody rated the
   card since it was read, so a double click counts once. The scheduling rules use no
   database and no clock of their own, so they can be tested alone.
-- **Website.** TanStack Query holds the account. When the login changes, requests still on
+- **Website.** TanStack Query holds what the server sent, such as the account and the decks. When the login changes, requests still on
   their way are cancelled, so one person's data never shows up for the next.
 
 ## More

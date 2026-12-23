@@ -98,6 +98,8 @@ describe('the cards to review', () => {
   test('are never someone else\'s', async () => {
     const bob = await registeredAgent(server.app);
     await addCard();
+    // Waiting, which must not show either.
+    await rate(await addCard('Missed'), 'again').expect(204);
 
     expect(await reviews('', bob)).toEqual({ cards: [], dueCount: 0, againInSeconds: null });
     await bob.agent.get(`/api/reviews?deck=${deck.id}`).expect(404);

@@ -16,21 +16,20 @@ function NothingLeft({ reviewedCount, againInSeconds, onAgain }) {
     return () => clearTimeout(timer);
   }, [againInSeconds, onAgain]);
 
+  // The last card took the focus with it. Same place as on a new page.
+  useEffect(() => document.querySelector('main').focus({ preventScroll: true }), []);
+
+  const minutes = againInSeconds !== null && counted(Math.ceil(againInSeconds / 60), 'minute');
+  const text = [
+    reviewedCount > 0
+      ? `Done for now. You reviewed ${counted(reviewedCount, 'card')}.`
+      : 'Nothing is due right now.',
+    minutes && `Missed cards come back in about ${minutes}. They appear here by themselves.`,
+  ];
   return (
-    <>
-      {reviewedCount > 0 ? (
-        <StatusMessage kind="success">
-          {`Done for now. You reviewed ${counted(reviewedCount, 'card')}.`}
-        </StatusMessage>
-      ) : (
-        <StatusMessage kind="empty">Nothing is due right now.</StatusMessage>
-      )}
-      {againInSeconds !== null && (
-        <p>
-          {`Missed cards come back in about ${counted(Math.ceil(againInSeconds / 60), 'minute')}. They appear here by themselves.`}
-        </p>
-      )}
-    </>
+    <StatusMessage kind={reviewedCount > 0 ? 'success' : 'empty'}>
+      {text.filter(Boolean).join(' ')}
+    </StatusMessage>
   );
 }
 

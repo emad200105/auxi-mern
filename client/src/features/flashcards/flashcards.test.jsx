@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import { failure, fakeServer, offline, reply, sam } from '../../../test/fakeServer.js';
@@ -125,8 +125,10 @@ describe('A deck', () => {
 
     await userEvent.click(button('Show more cards'));
     expect(rows()).toHaveLength(100);
+    expect(rows()[50]).toHaveFocus();
     await userEvent.click(button('Show more cards'));
     expect(rows()).toHaveLength(120);
+    expect(rows()[100]).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Show more cards' })).not.toBeInTheDocument();
   });
 
@@ -153,6 +155,40 @@ describe('A deck', () => {
       front: '404?',
       back: 'Not found',
     });
+  });
+
+  test('typing while a card is saved does not mix it with the next one', async () => {
+    let answer;
+    const { requests } = await openDeck({
+      'POST /api/decks/d1/cards': () => new Promise((resolve) => (answer = resolve)),
+    });
+    await typeCard('One', '1');
+    await userEvent.click(button('Add card'));
+    await userEvent.type(screen.getByLabelText('Front'), 'Two');
+    await act(async () => answer(reply(201, { card: conflict })));
+
+    await waitFor(() => expect(screen.getByLabelText('Front')).toHaveValue(''));
+    await typeCard('Two', '2');
+    await userEvent.click(button('Add card'));
+    const sent = requests.filter(({ method }) => method === 'POST').map(({ body }) => body);
+    expect(sent).toEqual([
+      { front: 'One', back: '1' },
+      { front: 'Two', back: '2' },
+    ]);
+  });
+
+  test('the form is ready before the list has loaded again', async () => {
+    const { answers } = await openDeck({
+      'POST /api/decks/d1/cards': () => {
+        answers['GET /api/decks/d1'] = () => new Promise(() => {});
+        return reply(201, { card: conflict });
+      },
+    });
+    await typeCard('One', '1');
+    await userEvent.click(button('Add card'));
+
+    await waitFor(() => expect(screen.getByLabelText('Front')).toHaveValue(''));
+    expect(button('Add card')).not.toHaveAttribute('aria-disabled');
   });
 
   test('Enter makes a new line, Ctrl and Enter saves', async () => {
@@ -254,6 +290,25 @@ describe('A deck', () => {
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: /Web development/ })).not.toBeInTheDocument(),
     );
+  });
+
+  test('renaming one that was deleted elsewhere says so', async () => {
+    await openDeck({ 'PATCH /api/decks/d1': missing });
+    await userEvent.click(button('Rename'));
+
+    await userEvent.type(dialog('Rename deck').getByLabelText('Deck name'), ' 2{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("This deck doesn't exist any more.");
+  });
+
+  test('deleting one that was already deleted is fine', async () => {
+    const { address } = await openDeck({ 'DELETE /api/decks/d1': missing });
+
+    await userEvent.click(button('Delete deck'));
+    await userEvent.click(dialog('Delete this deck?').getByRole('button', { name: 'Delete deck' }));
+
+    await heading('Flashcards');
+    expect(address()).toBe('/flashcards');
   });
 
   test('that does not exist offers a way back', async () => {

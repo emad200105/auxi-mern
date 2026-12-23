@@ -4,7 +4,7 @@ import { addDays } from '../../shared/days.js';
 //
 // A schedule holds:
 //   ease          how fast the wait grows; lower for cards that are hard to remember
-//   intervalDays  how long the card waited before its last review
+//   intervalDays  the wait that the last review set, in days
 //   streak        how many reviews went well since the card last started over
 //   dueDay        the day it comes back
 //   againAt       after Again: the moment it comes back, otherwise null

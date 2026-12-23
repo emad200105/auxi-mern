@@ -16,6 +16,8 @@ const choices = [
 // Focused by the page, so that a screen reader reads it out; it is not a control.
 const readOut = 'wrap-anywhere whitespace-pre-wrap outline-none focus-visible:shadow-none';
 
+const goneCodes = ['not_due', 'not_found'];
+
 // One card. `onRated` is called when the choice is saved, `onGone` when the card turned
 // out to be rated or deleted somewhere else.
 export function ReviewCard({ card, onRated, onGone }) {
@@ -24,18 +26,22 @@ export function ReviewCard({ card, onRated, onGone }) {
   const answerRef = useRef(null);
   // Set at once, so a second press in the same moment is ignored too.
   const isSaving = useRef(false);
+  const hasFailed = useRef(false);
 
   const rate = useMutation({
     mutationFn: (choice) => api(`/cards/${card.id}/review`, { method: 'POST', body: { choice } }),
     onSuccess: onRated,
     onError: (error) => {
-      if (error.code === 'not_due' || error.code === 'not_found') onGone();
+      if (!goneCodes.includes(error.code)) hasFailed.current = true;
+      // The server had saved the first try after all; only its answer got lost.
+      else if (error.code === 'not_due' && hasFailed.current) onRated();
+      else onGone();
     },
     onSettled: () => {
       isSaving.current = false;
     },
   });
-  const failed = rate.error && !['not_due', 'not_found'].includes(rate.error.code);
+  const failed = rate.error && !goneCodes.includes(rate.error.code);
 
   function choose(choice) {
     if (isSaving.current) return;
@@ -60,7 +66,7 @@ export function ReviewCard({ card, onRated, onGone }) {
         >
           {card.front}
         </p>
-        {answerShown && (
+        {answerShown ? (
           <p
             ref={answerRef}
             tabIndex={-1}
@@ -68,12 +74,18 @@ export function ReviewCard({ card, onRated, onGone }) {
           >
             {card.back}
           </p>
+        ) : (
+          // Inside the card, away from the choices that appear below it. Otherwise the
+          // second press of a double click would choose one.
+          <Button className="mt-auto w-full" onClick={() => setAnswerShown(true)}>
+            Show answer
+          </Button>
         )}
       </Flashcard>
 
       {failed && <StatusMessage kind="error">{rate.error.message}</StatusMessage>}
 
-      {answerShown ? (
+      {answerShown && (
         <div role="group" aria-label="How well did you know it?" className="grid grid-cols-4 gap-2">
           {choices.map(({ choice, label, variant }) => (
             <Button
@@ -88,10 +100,6 @@ export function ReviewCard({ card, onRated, onGone }) {
             </Button>
           ))}
         </div>
-      ) : (
-        <Button className="w-full" onClick={() => setAnswerShown(true)}>
-          Show answer
-        </Button>
       )}
       <p className="text-sm text-muted max-desk:hidden">
         {answerShown ? 'Or press 1, 2, 3 or 4.' : 'Or press Space.'}

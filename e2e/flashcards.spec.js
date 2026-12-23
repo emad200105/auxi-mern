@@ -59,8 +59,8 @@ test('make a deck, add cards and review them', async ({ page, baseURL }) => {
     await expect(page.getByText(back)).toBeVisible();
     await page.getByRole('button', { name: choice }).click();
   }
-  await expect(page.getByText('Done for now. You reviewed 3 cards.').first()).toBeVisible();
-  await expect(page.getByText(/Missed cards come back in about 10 minutes/)).toBeVisible();
+  await expect(page.getByText(/^Done for now. You reviewed 3 cards./).first()).toBeVisible();
+  await expect(page.getByText(/Missed cards come back in about 10 minutes/).first()).toBeVisible();
 
   // What the server saved.
   const { decks } = await (await page.request.get('/api/decks')).json();
@@ -99,6 +99,23 @@ test('a whole review works with the keyboard alone', async ({ page, baseURL }) =
     await page.keyboard.press('3');
   }
   await expect(page.getByText('Done for now. You reviewed 2 cards.').first()).toBeVisible();
+});
+
+test('a double click on Show answer rates nothing', async ({ page, baseURL }) => {
+  await registerDirectly(page.request, baseURL);
+  await makeDeck(page, baseURL, 'HTTP', [['409?', 'Conflict']]);
+  await page.goto('/flashcards/review');
+  const show = page.getByRole('button', { name: 'Show answer' });
+  const { width, height } = await show.boundingBox();
+
+  // Not in the middle, which could fall between two of the choices.
+  for (const part of [0.1, 0.4, 0.6, 0.9]) {
+    await page.reload();
+    await show.dblclick({ position: { x: width * part, y: height / 2 } });
+    await expect(page.getByText('Conflict')).toBeVisible();
+  }
+  const { cards } = await (await page.request.get('/api/reviews')).json();
+  expect(cards).toHaveLength(1);
 });
 
 test('edit and delete a card, rename and delete the deck', async ({ page, baseURL }) => {
@@ -169,7 +186,7 @@ async function visitEveryScreen(page, baseURL, check) {
   await page.getByRole('button', { name: 'Show answer' }).click();
   await check('code');
   await page.getByRole('button', { name: /^Again/ }).click();
-  await expect(page.getByText(/^Missed cards/)).toBeVisible();
+  await expect(page.getByText(/Missed cards/).first()).toBeVisible();
   await check('the end');
 }
 

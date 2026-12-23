@@ -107,8 +107,8 @@ export async function addCard(user, deckId, { front, back }) {
     ...newSchedule(moment.today),
   });
   // The deck may have been deleted meanwhile, after its cards were.
-  if (!(await Deck.exists({ _id: deck._id }))) {
-    await card.deleteOne();
+  if (!(await Deck.exists({ _id: deck._id, owner }))) {
+    await Card.deleteOne({ _id: card._id, owner });
     found(null);
   }
   return toCard(card, moment);

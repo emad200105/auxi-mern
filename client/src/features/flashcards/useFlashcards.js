@@ -41,7 +41,10 @@ export function useReviews(deckId) {
   });
 
   function drop() {
-    const { cards, dueCount } = query.data;
+    const current = queryClient.getQueryData(queryKey);
+    // The person left while the rating was being saved.
+    if (!current) return;
+    const { cards, dueCount } = current;
     const rest = { cards: cards.slice(1), dueCount: dueCount - 1, againInSeconds: null };
     queryClient.setQueryData(queryKey, rest);
     if (rest.cards.length === 0) query.refetch();
