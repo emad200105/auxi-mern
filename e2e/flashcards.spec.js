@@ -118,6 +118,95 @@ test('a double click on Show answer rates nothing', async ({ page, baseURL }) =>
   expect(cards).toHaveLength(1);
 });
 
+// What the server has saved for each card of the deck.
+async function savedCards(page, deck) {
+  const { cards } = await (await page.request.get(`/api/decks/${deck.id}`)).json();
+  return cards;
+}
+
+test('undo the last rating with the keyboard and choose again', async ({ page, baseURL }) => {
+  await registerDirectly(page.request, baseURL);
+  const deck = await makeDeck(page, baseURL, 'HTTP', [['409?', 'Conflict']]);
+  await page.goto('/flashcards/review');
+  await expect(page.getByText('409?')).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('4');
+  await expect(page.getByText('Rated Easy.').first()).toBeVisible();
+  expect((await savedCards(page, deck))[0].dueDay).toBe(daysFromToday(4));
+
+  await page.keyboard.press('Control+z');
+  await expect(page.getByText('Conflict')).toBeFocused();
+  expect((await savedCards(page, deck))[0]).toMatchObject({ isNew: true, isDue: true });
+
+  await page.keyboard.press('3');
+  await expect(page.getByText('Rated Good.').first()).toBeVisible();
+  expect((await savedCards(page, deck))[0].dueDay).toBe(daysFromToday(1));
+});
+
+test('a double click on Undo takes back one rating', async ({ page, baseURL }) => {
+  await registerDirectly(page.request, baseURL);
+  await makeDeck(page, baseURL, 'HTTP', [
+    ['409?', 'Conflict'],
+    ['404?', 'Not found'],
+  ]);
+  await page.goto('/flashcards/review');
+  await expect(page.getByText('409?')).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('3');
+
+  await page.getByRole('button', { name: 'Undo' }).dblclick();
+
+  await expect(page.getByText('Conflict')).toBeVisible();
+  await expect(page.getByText('2 left')).toBeVisible();
+  const { dueCount } = await (await page.request.get('/api/reviews')).json();
+  expect(dueCount).toBe(2);
+});
+
+test('practice a deck with the keyboard, then the missed card', async ({ page, baseURL }) => {
+  await registerDirectly(page.request, baseURL);
+  const deck = await makeDeck(page, baseURL, 'HTTP', [
+    ['Q1', 'A1'],
+    ['Q2', 'A2'],
+  ]);
+  const before = await savedCards(page, deck);
+  await page.goto(`/flashcards/${deck.id}`);
+  await page.getByRole('link', { name: 'Practice' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(heading(page, 'Practice')).toBeVisible();
+
+  for (const key of ['1', '2']) {
+    await expect(page.getByText(/^Q\d$/)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(page.getByText(/^A\d$/)).toBeFocused();
+    await page.keyboard.press(key);
+  }
+  await expect(page.getByText('You knew 1 of 2.').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Practice the 1 you missed' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).dblclick();
+  await page.getByRole('button', { name: 'Knew it', exact: true }).dblclick();
+  await expect(page.getByText('You knew it.').first()).toBeVisible();
+  expect(await savedCards(page, deck)).toEqual(before);
+});
+
+test('paste many cards, fix a line and add them once', async ({ page, baseURL }) => {
+  await registerDirectly(page.request, baseURL);
+  const deck = await makeDeck(page, baseURL, 'HTTP', []);
+  await page.goto(`/flashcards/${deck.id}`);
+  await page.getByRole('link', { name: 'Add many at once' }).click();
+  const text = page.getByLabel('Cards, one per line');
+
+  await text.fill('409 | Conflict\n404\tNot found\n201');
+  await expect(page.getByText(/^Line 3:/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add 2 cards' })).toBeDisabled();
+  await text.press('End');
+  await text.pressSequentially(' | Created');
+  await page.getByRole('button', { name: 'Add 3 cards' }).dblclick();
+
+  await expect(page.getByText('3 cards added.').first()).toBeVisible();
+  expect((await savedCards(page, deck)).map(({ front }) => front)).toEqual(['201', '404', '409']);
+});
+
 test('edit and delete a card, rename and delete the deck', async ({ page, baseURL }) => {
   await registerDirectly(page.request, baseURL);
   const deck = await makeDeck(page, baseURL, 'HTTP', [['409?', 'Conflict']]);
@@ -176,7 +265,24 @@ async function visitEveryScreen(page, baseURL, check) {
     await expect(page.getByRole('dialog')).toBeHidden();
   }
 
-  await review(page).click();
+  await page.goto(`/flashcards/${deck.id}/add`);
+  await expect(page.getByText('Your cards appear here before anything is saved.')).toBeVisible();
+  await check('add many, empty');
+  const long = `${'W'.repeat(500)} | ${'x'.repeat(900)}`;
+  await page.getByLabel('Cards, one per line').fill(`${long}\nno separator`);
+  await expect(page.getByText(/^Line 2:/)).toBeVisible();
+  await check('add many, with a problem');
+
+  await page.goto(`/flashcards/${deck.id}/practice`);
+  for (let left = 2; left > 0; left--) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await check(`practice, ${left} left`);
+    await page.getByRole('button', { name: "Didn't know it" }).click();
+  }
+  await expect(page.getByText('You knew 0 of 2.').first()).toBeVisible();
+  await check('practice score');
+
+  await page.goto(`/flashcards/${deck.id}/review`);
   await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();
   await check('a question');
   await page.getByRole('button', { name: 'Show answer' }).click();

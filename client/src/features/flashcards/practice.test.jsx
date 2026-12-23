@@ -115,6 +115,18 @@ describe('Practice', () => {
     expect(screen.getByRole('link', { name: 'All decks' })).toBeInTheDocument();
   });
 
+  test('starts at the question when it is opened from the deck', async () => {
+    fakeServer({
+      'GET /api/account': reply(200, { account: sam }),
+      'GET /api/decks/d1': reply(200, { deck, cards: [card(1)] }),
+    });
+    renderApp('/flashcards/d1');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Practice' }));
+
+    await waitFor(() => expect(screen.getByText('Q1')).toHaveFocus());
+  });
+
   test('is offered on a deck that has cards', async () => {
     const { answers } = fakeServer({
       'GET /api/account': reply(200, { account: sam }),

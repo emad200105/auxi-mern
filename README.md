@@ -35,8 +35,8 @@ Step 1 means: register, log in and out, change your display name, time zone, pas
 profile picture, and delete your account, on a computer or a phone. There is no "forgot
 password", and Auxi is not online yet.
 
-Step 2 means: make decks and cards, review what is due, and see on Home how many cards are
-waiting.
+Step 2 means: make decks and cards, one by one or by pasting a list, review what is due
+and undo a slip, practice a deck at any time, and see on Home how many cards are waiting.
 
 ## How reviews are scheduled
 
@@ -49,6 +49,9 @@ the card comes back:
 | Hard | In 1 day | 1.2 times the last wait |
 | Good | In 1 day | At least 3 days the second time, then the last wait times the card's ease |
 | Easy | In 4 days | The last wait times the ease times 1.3 |
+
+The last rating can be undone. Practice goes through a whole deck in random order and never
+changes when cards come back.
 
 Every card starts with an ease of 2.5. Again and Hard lower it, down to 1.3 at the least,
 and Easy raises it. Unless you press Again, each wait is at least a day longer than the one
@@ -150,7 +153,8 @@ docs/           design, plan and screenshots
   also removes hidden data such as the location.
 - **Flashcards.** A card holds its own schedule. A rating is saved only if nobody rated the
   card since it was read, so a double click counts once. The scheduling rules use no
-  database and no clock of their own, so they can be tested alone.
+  database and no clock of their own, so they can be tested alone. A card also remembers
+  its schedule from before the last rating, which is what makes undo possible.
 - **Website.** TanStack Query holds what the server sent, such as the account and the decks. When the login changes, requests still on
   their way are cancelled, so one person's data never shows up for the next.
 
