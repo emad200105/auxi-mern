@@ -11,7 +11,7 @@ export default defineConfig({
     // The server only accepts changes sent from this address (APP_ORIGIN), so
     // moving to another free port would break every form.
     strictPort: true,
-    proxy: { '/api': server, '/uploads': server },
+    proxy: { '/api': server, '/uploads': server, '/socket.io': { target: server, ws: true } },
   },
   test: {
     environment: 'jsdom',

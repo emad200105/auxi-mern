@@ -8,8 +8,8 @@ The original is kept on the
 
 **The rebuild is under way.** Today you can create an account, make flashcards and review
 them with spaced repetition, write notes, plan with tasks and a calendar, and collect points
-with a focus timer, follow other people, and post in a
-shared feed. More comes step by step.
+with a focus timer, follow other people, post in a shared
+feed, and chat live. More comes step by step.
 
 ![Reviewing a flashcard](docs/images/review.png)
 
@@ -30,7 +30,7 @@ shared feed. More comes step by step.
 | 5 | Focus timer and points | Built |
 | 6 | People, following, blocking and rankings | Built |
 | 7 | Feed and comments | Built |
-| 8 | Live chat | Not started |
+| 8 | Live chat | Built |
 | 9 | Demo, Google sign-in and going online | Not started |
 
 Step 1 means: register, log in and out, change your display name, time zone, password and

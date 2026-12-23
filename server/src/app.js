@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import { accountRoutes } from './features/accounts/accounts.routes.js';
+import { chatRoutes } from './features/chat/chat.routes.js';
+import { tellPartners } from './features/chat/chat.service.js';
 import { eventRoutes } from './features/events/events.routes.js';
 import { feedRoutes } from './features/feed/feed.routes.js';
 import { flashcardRoutes } from './features/flashcards/flashcards.routes.js';
@@ -10,6 +12,7 @@ import { peopleRoutes } from './features/people/people.routes.js';
 import { taskRoutes } from './features/tasks/tasks.routes.js';
 import { timerRoutes } from './features/timer/timer.routes.js';
 import { errorHandler, notFound } from './shared/errors.js';
+import { createLive } from './shared/live.js';
 import { createPictureStore } from './shared/pictures.js';
 import { sameOrigin } from './shared/sameOrigin.js';
 import { sessionMiddleware } from './shared/session.js';
@@ -29,6 +32,12 @@ export function createApp({
   app.locals.mongoClient = mongoClient;
   app.locals.pictures = createPictureStore(config);
 
+  const sessions = sessionMiddleware({ config, mongoClient });
+  // index.js attaches this to the server. Until then it does nothing.
+  const live = createLive({ config, sessions, findUser });
+  live.onPresence((userId) => tellPartners(userId, live));
+  app.locals.live = live;
+
   // Render puts one proxy in front of the server; without this every visitor
   // would seem to come from the proxy's address.
   if (config.isProduction) app.set('trust proxy', 1);
@@ -43,11 +52,12 @@ export function createApp({
 
   // Before the sessions, so it answers without reading them.
   app.get('/api/health', (req, res) => res.json({ ok: true }));
-  app.use('/api', sameOrigin(config), sessionMiddleware({ config, mongoClient }));
+  app.use('/api', sameOrigin(config), sessions);
   app.use('/api/account', accountRoutes());
   app.use('/api', flashcardRoutes());
   app.use('/api', feedRoutes());
   app.use('/api/notes', noteRoutes());
+  app.use('/api/chats', chatRoutes());
   app.use('/api/people', peopleRoutes());
   app.use('/api/timer', timerRoutes());
   app.use('/api/tasks', taskRoutes());

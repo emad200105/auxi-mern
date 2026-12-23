@@ -22,6 +22,8 @@ export function failure(status, code, message, fields) {
 
 export const notLoggedIn = failure(401, 'not_logged_in', 'Please log in');
 
+const uncounted = ['/api/timer', '/api/chats', '/api/people/blocked'];
+
 // Stands in for the server. `answers` maps 'GET /api/account' to a reply, to
 // `offline`, or to a function that receives the sent body and gives one of those.
 // The answers can be changed during a test.
@@ -35,15 +37,16 @@ export function fakeServer(ownAnswers) {
     'GET /api/timer': reply(200, { timer: null }),
     'GET /api/people/ranking?of=following': reply(200, { people: [], own: { rank: 1, points: 0 } }),
     'GET /api/people/blocked': reply(200, { people: [] }),
+    'GET /api/chats': reply(200, { chats: [] }),
     ...ownAnswers,
   };
   const requests = [];
 
   globalThis.fetch = vi.fn(async (path, { method = 'GET', body } = {}) => {
     const sent = typeof body === 'string' ? JSON.parse(body) : body;
-    // Every page looks at the timer, and Settings at who is blocked. No test wants to
-    // count those.
-    const isCounted = method !== 'GET' || !['/api/timer', '/api/people/blocked'].includes(path);
+    // Every page looks at the timer and the chats, and Settings at who is blocked. No
+    // test wants to count those.
+    const isCounted = method !== 'GET' || !uncounted.includes(path);
     if (isCounted) requests.push({ method, path, body: sent });
     const answer = answers[`${method} ${path}`];
     if (!answer) throw new Error(`No answer for ${method} ${path}`);

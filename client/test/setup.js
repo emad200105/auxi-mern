@@ -4,6 +4,8 @@ import { afterEach, vi } from 'vitest';
 
 afterEach(cleanup);
 
+vi.mock('../src/lib/socket.js', () => import('./fakeSocket.js'));
+
 // jsdom has no scrolling.
 window.scrollTo = vi.fn();
 

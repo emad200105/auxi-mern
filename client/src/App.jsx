@@ -10,6 +10,7 @@ import { CalendarPage } from './features/calendar/CalendarPage.jsx';
 import { DeckPage } from './features/flashcards/DeckPage.jsx';
 import { DecksPage } from './features/flashcards/DecksPage.jsx';
 import { PracticePage } from './features/flashcards/PracticePage.jsx';
+import { ChatPage, ChatsPage } from './features/chat/ChatPage.jsx';
 import { FeedPage } from './features/feed/FeedPage.jsx';
 import { PostPage } from './features/feed/PostPage.jsx';
 import { ReviewPage } from './features/flashcards/ReviewPage.jsx';
@@ -52,6 +53,8 @@ export function App() {
           <Route path="/people/:personId/notes/:noteId" element={<SharedNotePage />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/feed/:postId" element={<PostPage />} />
+          <Route path="/chat" element={<ChatsPage />} />
+          <Route path="/chat/:personId" element={<ChatPage />} />
           <Route path="/study" element={<HubPage group="study" />} />
           <Route path="/more" element={<HubPage group="more" />} />
           <Route path="/settings" element={<SettingsPage />} />

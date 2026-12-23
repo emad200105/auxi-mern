@@ -171,6 +171,21 @@ makes it.
 | A changed post or comment says so | Answers may refer to what stood there before | |
 | There are no likes | The original had none, and points already reward taking part | |
 
+## Chat
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Messages are sent and read with ordinary requests. The live connection (Socket.IO) only says "something changed" | The rules about who may see what stay in one place, and after a lost connection the page only has to ask again | One extra small request for each change |
+| Each message carries an id chosen by the page | Sending it again after a lost answer never doubles it | |
+| A message that could not be sent stays in the chat with "Send again" | Nothing typed is lost | It is gone after closing the tab |
+| Messages go out one after the other | They arrive in the order they were written | A slow one holds up the next |
+| A message counts as read only while the chat is really in view | Otherwise a forgotten tab would read everything | |
+| The other person is not told that a message was read | It avoids pressure to answer | |
+| Messages can be deleted, for both people, but not changed | "Message deleted" is honest, and a changed text could twist the talk | |
+| Someone counts as online while Auxi is open, and for 5 seconds after | Loading a page again should not look like leaving | |
+| Enter sends on a computer and begins a new line on a phone | Phones have no Shift and Enter | |
+| Who is online lives in the memory of the one server | It is simple, and free hosting runs one server | Several servers would need a shared store |
+
 ## Code
 
 | Choice | Why | What it costs |

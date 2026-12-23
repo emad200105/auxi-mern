@@ -1,13 +1,15 @@
 import { Link, useLocation } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
 import { EarnedPoints } from '../features/accounts/EarnedPoints.jsx';
+import { useUnreadCount } from '../features/chat/useChats.js';
 import { useTimerEnd } from '../features/timer/useTimer.js';
+import { useLive } from '../lib/useLive.js';
 import { navigation } from './navigation.js';
 import { Notices } from './Notices.jsx';
 
 const isAt = (pathname, to) => pathname === to || pathname.startsWith(`${to}/`);
 
-function MenuLink({ label, to, icon: Icon, group, hubOf }) {
+function MenuLink({ label, to, icon: Icon, group, hubOf, unreadCount }) {
   const { pathname } = useLocation();
   // On a phone the hub stands for all the pages of its group.
   const isActive =
@@ -23,8 +25,21 @@ function MenuLink({ label, to, icon: Icon, group, hubOf }) {
           isActive ? 'bg-ink font-semibold text-white' : 'font-medium hover:bg-ink/10'
         }`}
       >
-        <Icon aria-hidden="true" size={20} className="shrink-0" />
-        {label}
+        <span className="relative shrink-0">
+          <Icon aria-hidden="true" size={20} />
+          {unreadCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-2 left-2 min-w-5 rounded-desk border-2 border-ink bg-coral px-1 text-center text-xs leading-4 font-bold text-ink"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </span>
+        <span>
+          {label}{' '}
+          {unreadCount > 0 && <span className="sr-only">{unreadCount} unread</span>}
+        </span>
       </Link>
     </li>
   );
@@ -32,6 +47,8 @@ function MenuLink({ label, to, icon: Icon, group, hubOf }) {
 
 export function AppShell({ account, children }) {
   useTimerEnd();
+  useLive();
+  const unreadCount = useUnreadCount();
   return (
     <div className="flex min-h-dvh max-desk:flex-col">
       <a
@@ -47,7 +64,11 @@ export function AppShell({ account, children }) {
         <nav aria-label="Main">
           <ul className="flex gap-1.5 desk:flex-col desk:gap-1">
             {navigation.map((item) => (
-              <MenuLink key={item.to} {...item} />
+              <MenuLink
+                key={item.to}
+                {...item}
+                unreadCount={item.to === '/chat' ? unreadCount : 0}
+              />
             ))}
           </ul>
         </nav>

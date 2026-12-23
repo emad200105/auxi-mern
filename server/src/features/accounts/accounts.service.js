@@ -84,7 +84,7 @@ export async function updateSettings(user, { displayName, timeZone }) {
 }
 
 // Gives the account as it is after the change.
-export async function changePassword(user, { currentPassword, newPassword }, { mongoClient }) {
+export async function changePassword(user, { currentPassword, newPassword }, { mongoClient, live }) {
   if (!user.passwordHash) {
     throw new AppError(400, 'no_password', 'This account has no password.');
   }
@@ -103,6 +103,7 @@ export async function changePassword(user, { currentPassword, newPassword }, { m
   if (!changed) throw new AppError(401, 'not_logged_in', 'Please log in');
   // Any session left behind has the old version, so it is useless anyway.
   await tidyUp(() => endSessions(mongoClient, user._id));
+  live.endUser(user._id);
   return changed;
 }
 
@@ -136,7 +137,7 @@ export function onAccountDelete(name, cleanup) {
   return () => accountCleanups.delete(name);
 }
 
-export async function deleteAccount(user, { displayName, password }, { mongoClient, pictures }) {
+export async function deleteAccount(user, { displayName, password }, { mongoClient, pictures, live }) {
   if (displayName !== user.displayName) {
     const message = 'Type your display name exactly as it is.';
     throw new AppError(400, 'wrong_name', message, { displayName: message });
@@ -154,6 +155,7 @@ export async function deleteAccount(user, { displayName, password }, { mongoClie
   for (const cleanup of accountCleanups.values()) await tidyUp(() => cleanup(user._id, { pictures }));
   // Any session left behind has no account, so it is useless anyway.
   await tidyUp(() => endSessions(mongoClient, user._id));
+  live.endUser(user._id);
   await discardPicture(pictures, deleted?.picture);
 }
 

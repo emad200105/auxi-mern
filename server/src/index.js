@@ -19,12 +19,14 @@ const server = app.listen(config.port, (error) => {
   if (error) throw error;
   console.log(`Auxi server listening on http://localhost:${config.port}`);
 });
+app.locals.live.attach(server);
 
 function shutDown() {
   server.close(async () => {
     await mongoose.disconnect();
     console.log('Auxi server stopped');
   });
+  app.locals.live.stop();
 }
 
 process.once('SIGTERM', shutDown);

@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Avatar } from '../../components/Avatar.jsx';
-import { Button } from '../../components/Button.jsx';
+import { Button, ButtonLink } from '../../components/Button.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { Loaded } from '../../components/Loaded.jsx';
 import { PageHeading } from '../../components/PageHeading.jsx';
@@ -89,6 +89,9 @@ function Person({ person }) {
             >
               {person.isFollowing ? 'Unfollow' : 'Follow'}
             </Button>
+            <ButtonLink variant="plain" to={`/chat/${person.id}`}>
+              Message
+            </ButtonLink>
             <Button variant="plain" onClick={() => setIsBlocking(true)}>
               Block
             </Button>

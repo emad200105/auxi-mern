@@ -79,6 +79,7 @@ export async function renewLogin(req, res) {
 // Ends the session of this request only.
 export async function endSession(req) {
   await promisify(req.session.destroy).call(req.session);
+  req.app.locals.live.endSession(req.sessionID);
 }
 
 export async function logOut(req, res) {
