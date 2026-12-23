@@ -99,7 +99,7 @@ describe('the cards to review', () => {
     const bob = await registeredAgent(server.app);
     await addCard();
     // Waiting, which must not show either.
-    await rate(await addCard('Missed'), 'again').expect(204);
+    await rate(await addCard('Missed'), 'again').expect(200);
 
     expect(await reviews('', bob)).toEqual({ cards: [], dueCount: 0, againInSeconds: null });
     await bob.agent.get(`/api/reviews?deck=${deck.id}`).expect(404);
@@ -122,7 +122,7 @@ describe('rating a card', () => {
     const card = await addCard();
     await addCard('Other');
 
-    await rate(card, 'good').expect(204);
+    await rate(card, 'good').expect(200);
 
     expect(await Card.findById(card.id).lean()).toMatchObject({
       dueDay: addDays(today, 1),
@@ -142,7 +142,7 @@ describe('rating a card', () => {
     await Card.updateOne({ _id: card.id }, { intervalDays: 10, streak: 3 });
     const [{ comesBack }] = (await reviews()).cards;
 
-    await rate(card, choice).expect(204);
+    await rate(card, choice).expect(200);
 
     expect(comesBack[choice]).toBe(label);
     expect((await Card.findById(card.id)).dueDay).toBe(addDays(today, days));
@@ -151,7 +151,7 @@ describe('rating a card', () => {
   test('again hides it for ten minutes', async () => {
     const card = await addCard();
 
-    await rate(card, 'again').expect(204);
+    await rate(card, 'again').expect(200);
 
     expect(await reviews()).toEqual({
       cards: [],
@@ -167,14 +167,14 @@ describe('rating a card', () => {
 
     const results = await Promise.all([rate(card, 'good'), rate(card, 'easy')]);
 
-    expect(results.map(({ status }) => status).sort()).toEqual([204, 409]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
     expect(results.find(({ status }) => status === 409).body.error.code).toBe('not_due');
     expect((await Card.findById(card.id)).reviewCount).toBe(1);
   });
 
   test('is refused before it is due', async () => {
     const card = await addCard();
-    await rate(card, 'good').expect(204);
+    await rate(card, 'good').expect(200);
     const before = await Card.findById(card.id).lean();
 
     const res = await rate(card, 'easy');
@@ -206,7 +206,7 @@ describe('rating a card', () => {
     vi.setSystemTime(new Date('2026-12-23T17:30:00Z'));
     const card = await addCard('Front', await addDeck('Physics', dhaka), dhaka);
 
-    await rate(card, 'good', dhaka).expect(204);
+    await rate(card, 'good', dhaka).expect(200);
 
     wait(29 * minute);
     expect((await reviews('', dhaka)).dueCount).toBe(0);

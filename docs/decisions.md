@@ -51,6 +51,8 @@ makes it.
 | A card is due from the start of its day, in the person's time zone | An evening session would otherwise hide cards until the next evening | A card can come back after a little less than a full day |
 | Only a due card can be rated | Rating early would stretch the waits, and a double click cannot count twice | No extra practice for the schedule; cards can still be read |
 | After Again a card waits 10 minutes and starts over | Seeing it at once only tests short memory | The person may have to wait for the last cards |
+| The last rating can be undone, one step back and only while the review is open | It fixes a slip, which people notice right away | Older mistakes stay |
+| An undone card returns with its answer showing | The person has just read it and only wants to choose again | |
 | Editing a card keeps its schedule | Fixing a typo should not reset months of reviews | A card changed into a new question keeps its old wait |
 | Decks and cards are found by id, so two decks may share a name | The original used names, and mixed things up | |
 | Text only, up to 1,000 characters a side, with line breaks kept | Short cards work best, and code stays readable | No pictures or formatting on cards |

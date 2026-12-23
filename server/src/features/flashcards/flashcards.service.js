@@ -124,6 +124,14 @@ export async function deleteCard(user, cardId) {
   found(await Card.findOneAndDelete({ _id: cardId, owner: user._id }));
 }
 
+const scheduleOf = ({ ease, intervalDays, streak, dueDay, againAt }) => ({
+  ease,
+  intervalDays,
+  streak,
+  dueDay,
+  againAt,
+});
+
 // What each choice would do to this card, in words.
 function comesBack(card, moment) {
   const inWords = (choice) => {
@@ -174,9 +182,28 @@ export async function reviewCard(user, cardId, choice) {
     isDue(card, moment) &&
     (await Card.findOneAndUpdate(
       { _id: card._id, owner, reviewCount: card.reviewCount },
-      { ...nextReview(card, choice, moment), $inc: { reviewCount: 1 } },
+      {
+        ...nextReview(card, choice, moment),
+        beforeRating: scheduleOf(card),
+        $inc: { reviewCount: 1 },
+      },
     ));
   if (!rated) throw new AppError(409, 'not_due', 'This card is not due yet.');
+  return { reviewCount: card.reviewCount + 1 };
+}
+
+// `reviewCount` is what the rating answered with. If it is no longer the card's, that
+// rating was undone already or another one came after it.
+export async function undoRating(user, cardId, reviewCount) {
+  const owner = user._id;
+  const card = found(await Card.findOne({ _id: cardId, owner }));
+  const undone =
+    card.beforeRating &&
+    (await Card.findOneAndUpdate(
+      { _id: card._id, owner, reviewCount },
+      { ...scheduleOf(card.beforeRating), beforeRating: null, $inc: { reviewCount: -1 } },
+    ));
+  if (!undone) throw new AppError(409, 'cannot_undo', 'This rating can no longer be undone.');
 }
 
 onAccountDelete('flashcards', async (owner) => {

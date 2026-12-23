@@ -24,6 +24,11 @@ export const deckSchema = z.object({
 
 export const cardSchema = z.object({ front: side, back: side });
 
+// Which rating to undo: the count that rating answered with.
+export const undoSchema = z.object({
+  reviewCount: z.int('Say which rating to undo.').positive('Say which rating to undo.'),
+});
+
 export const reviewSchema = z.object({
   choice: z.enum(choices, 'Choose Again, Hard, Good or Easy.'),
 });

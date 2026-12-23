@@ -111,6 +111,12 @@ Scheduling **(proposal)**: a simplified version of the well-known SM-2 method. E
 
 "Later" multiplies by the ease before this review changes it. Results are rounded to whole days; Good and Easy also grow by at least one day; the maximum is 365. Opening a card or a deck never counts as a review.
 
+Added on 2026-12-23, after step 2 was tried out:
+
+- **Undo:** the last rating of a review can be taken back, with a button or the Z key.
+- **Practice:** a deck can be gone through at any time in random order, with "Knew it" or "Didn't know it" and a score. It never changes a schedule.
+- **Add many:** paste one card per line, front and back split by a Tab or ` | `, see a preview, and add them all at once.
+
 ### 5.5 Notes
 
 - Title and multi-line plain text. Most recently edited first, with search.

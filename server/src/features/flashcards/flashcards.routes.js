@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireUser } from '../../shared/requireUser.js';
 import { validateBody } from '../../shared/validate.js';
-import { cardSchema, deckSchema, reviewSchema } from './flashcards.schemas.js';
+import { cardSchema, deckSchema, reviewSchema, undoSchema } from './flashcards.schemas.js';
 import {
   addCard,
   addDeck,
@@ -13,6 +13,7 @@ import {
   openDeck,
   renameDeck,
   reviewCard,
+  undoRating,
 } from './flashcards.service.js';
 
 export function flashcardRoutes() {
@@ -59,7 +60,11 @@ export function flashcardRoutes() {
   });
 
   router.post('/cards/:id/review', validateBody(reviewSchema), async (req, res) => {
-    await reviewCard(req.user, req.params.id, req.body.choice);
+    res.json(await reviewCard(req.user, req.params.id, req.body.choice));
+  });
+
+  router.post('/cards/:id/undo', validateBody(undoSchema), async (req, res) => {
+    await undoRating(req.user, req.params.id, req.body.reviewCount);
     res.status(204).end();
   });
 
