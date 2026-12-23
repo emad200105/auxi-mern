@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import { accountRoutes } from './features/accounts/accounts.routes.js';
+import { flashcardRoutes } from './features/flashcards/flashcards.routes.js';
 import { errorHandler, notFound } from './shared/errors.js';
 import { createPictureStore } from './shared/pictures.js';
 import { sameOrigin } from './shared/sameOrigin.js';
@@ -38,6 +39,7 @@ export function createApp({
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api', sameOrigin(config), sessionMiddleware({ config, mongoClient }));
   app.use('/api/account', accountRoutes());
+  app.use('/api', flashcardRoutes());
   extraRoutes?.(app);
   app.use('/api', notFound);
 
