@@ -45,6 +45,11 @@ That address is `CLOUDINARY_URL`. Without it Auxi still works, but pictures get 
 4. Wait for the build, then open the address Render shows, such as
    `https://auxi-abcd.onrender.com`. Press **Try the demo**.
 
+5. Check that the limits on attempts tell visitors apart: open `/api/health` at your address.
+   `yourAddress` has to be the one that a page such as <https://www.whatismyip.com> shows for
+   you. If it is another one, add `PROXY_COUNT` with the value 2 under **Environment**, and
+   go up until it is right. Never go further, because then visitors could make one up.
+
 With an address of your own, also add `APP_ORIGIN` with that address, such as
 `https://auxi.example`. Otherwise Auxi uses the one from Render.
 

@@ -61,6 +61,16 @@ function readGoogle({ GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET }) {
   };
 }
 
+// How many servers a request passes before it gets here. Each adds the address it came from,
+// and trusting too many would let a visitor make one up.
+function readProxyCount(value) {
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 0 || count > 10) {
+    throw new Error('PROXY_COUNT must be a whole number from 0 to 10');
+  }
+  return count;
+}
+
 export function loadConfig(env) {
   const nodeEnv = env.NODE_ENV || 'development';
   const isProduction = nodeEnv === 'production';
@@ -82,6 +92,7 @@ export function loadConfig(env) {
     nodeEnv,
     isProduction,
     port: readPort(env.PORT || 4000),
+    proxyCount: readProxyCount(env.PROXY_COUNT || 1),
     mongoUrl: required(env, 'MONGO_URL'),
     sessionSecret: readSessionSecret(env, isProduction),
     appOrigin: appUrl.origin,

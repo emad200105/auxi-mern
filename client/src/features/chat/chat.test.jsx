@@ -199,3 +199,14 @@ test('the connection loads the chats again when it is back, and closes with the 
   await waitFor(() => expect(socket.disconnect).toHaveBeenCalled());
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
 });
+
+test('one whose answer got lost is not called unsent once it is there', async () => {
+  const { store, queryClient } = await openChat({ 'POST /api/chats/a1': offline });
+  await userEvent.type(box(), 'Hi{Enter}');
+  await screen.findByText(/^Not sent/);
+  const [{ clientId }] = queryClient.getQueryData(['outbox', '1', 'a1']);
+  store.messages = [message('1', { text: 'Hi', isOwn: true, clientId })];
+  await fakeSocket.current.hear('changed', 'chats');
+  await waitFor(() => expect(screen.queryByText(/^Not sent/)).not.toBeInTheDocument());
+  await waitFor(() => expect(queryClient.getQueryData(['outbox', '1', 'a1'])).toEqual([]));
+});

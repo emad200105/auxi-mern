@@ -105,6 +105,15 @@ export function CalendarPage() {
   const next = useNextEvents();
   const ofDay = (query.data ?? []).filter((event) => event.day === selectedDay);
 
+  // The month before it stays on screen while the next one loads, but says nothing about
+  // the chosen day.
+  const isKnown = Boolean(query.data) && !query.isPlaceholderData;
+
+  // Today if it is in that month, otherwise its first day.
+  function showMonth(next) {
+    show(monthOf(today) === next ? today : `${next}-01`);
+  }
+
   function show(day) {
     setSelectedDay(day);
     setMonth(monthOf(day));
@@ -132,7 +141,7 @@ export function CalendarPage() {
             <button
               type="button"
               aria-label="Month before"
-              onClick={() => setMonth(addMonths(month, -1))}
+              onClick={() => showMonth(addMonths(month, -1))}
               className={arrowLook}
             >
               <ChevronLeft aria-hidden="true" />
@@ -140,7 +149,7 @@ export function CalendarPage() {
             <button
               type="button"
               aria-label="Month after"
-              onClick={() => setMonth(addMonths(month, 1))}
+              onClick={() => showMonth(addMonths(month, 1))}
               className={arrowLook}
             >
               <ChevronRight aria-hidden="true" />
@@ -162,15 +171,18 @@ export function CalendarPage() {
 
         <div className="flex min-w-0 flex-[1_1_17rem] flex-col gap-5.5">
           <Panel title={longDayText(selectedDay)}>
-            {ofDay.length > 0 ? (
+            {!isKnown && !query.error && (
+              <StatusMessage kind="loading">Getting the events</StatusMessage>
+            )}
+            {!isKnown && query.error && <p>Could not be loaded.</p>}
+            {isKnown && ofDay.length > 0 && (
               <EventList
                 label="Events of the day"
                 events={ofDay}
                 onOpen={(event) => setOpen({ event })}
               />
-            ) : (
-              <p>Nothing planned.</p>
             )}
+            {isKnown && ofDay.length === 0 && <p>Nothing planned.</p>}
           </Panel>
           <Panel title="Upcoming">
             <Loaded query={next} loading="Getting what comes next">

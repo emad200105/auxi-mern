@@ -33,10 +33,10 @@ function fromExpress(error) {
   return null;
 }
 
-// The id comes from the address, so one that cannot be an id is a page that does not
-// exist. A wrong value for any other field would be our own mistake.
+// Ids come from the address, so one that cannot be an id is a page that does not exist. A
+// wrong value for any other field would be our own mistake.
 function fromMongoose(error) {
-  if (error instanceof mongoose.Error.CastError && error.path === '_id') {
+  if (error instanceof mongoose.Error.CastError && error.kind === 'ObjectId') {
     return new AppError(404, 'not_found', 'Not found');
   }
   return null;

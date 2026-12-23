@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
+import { useAccount } from '../accounts/useAccount.js';
 
 const addressOf = (personId) => `/chats/${encodeURIComponent(personId)}`;
 const chatKey = (personId) => ['chats', 'with', personId];
@@ -34,8 +35,9 @@ export async function markRead(personId, upTo) {
 // with the other data, so they are still there after a look at another page, and gone
 // when somebody else logs in.
 export function useOutbox(personId) {
+  const { account } = useAccount();
   const queryClient = useQueryClient();
-  const queryKey = ['outbox', personId];
+  const queryKey = ['outbox', account.id, personId];
   const { data: waiting } = useQuery({
     queryKey,
     enabled: false,

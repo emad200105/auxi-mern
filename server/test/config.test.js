@@ -25,6 +25,7 @@ test('uses defaults for everything else', () => {
     nodeEnv: 'development',
     isProduction: false,
     port: 4000,
+    proxyCount: 1,
     mongoUrl: 'mongodb://x',
     sessionSecret: 'secret',
     appOrigin: 'http://localhost:5173',
@@ -127,6 +128,8 @@ test.each([
   [{ CLOUDINARY_URL: 'https://x' }, /CLOUDINARY_URL/],
   [{ CLOUDINARY_URL: 'cloudinary://my-cloud' }, /CLOUDINARY_URL/],
   [{ GOOGLE_CLIENT_ID: 'id' }, /together/],
-])('refuses half a setting: %j', (env, message) => {
+  [{ PROXY_COUNT: '-1' }, /PROXY_COUNT/],
+  [{ PROXY_COUNT: 'all' }, /PROXY_COUNT/],
+])('refuses a wrong setting: %j', (env, message) => {
   expect(() => loadConfig({ ...required, ...env })).toThrow(message);
 });

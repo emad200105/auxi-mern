@@ -32,7 +32,7 @@ went wrong, such as passwords stored as plain text.
 - A **feed** with pictures and comments, and **live chat**
 - **Try the demo**: a filled copy of your own, without an account
 - Log in with a password or with Google
-- Works on phones and computers, and with a keyboard. Tests check every page for
+- Works on phones and computers, and with a keyboard. Tests check the pages for
   accessibility problems
 
 There is no "forgot password", because Auxi sends no emails.
@@ -41,7 +41,7 @@ There is no "forgot password", because Auxi sends no emails.
 
 | The Java version | This version |
 | --- | --- |
-| Passwords stored as plain text, in a database without a password | Argon2 hashes, and a database that only the server can reach |
+| Passwords stored as plain text, in a database without a password | Argon2 hashes, and a database with a login of its own |
 | Deleting a note deleted everyone's notes with that title | Everything is deleted by its id, and only by its owner |
 | Every follower could read all notes, and everyone saw every email | Notes are private unless shared, and people see display names |
 | Flashcards and spaced repetition were separate tools, with fixed weekdays | One tool that plans each card for itself |
@@ -111,6 +111,7 @@ Only the secret has to be filled in.
 | `UPLOAD_DIR` | Folder for pictures, `uploads` if empty. |
 | `ATTEMPT_LIMITS` | `off` removes the limits on repeated attempts. Only allowed on localhost. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on Google sign-in. Both or neither. |
+| `PROXY_COUNT` | How many proxies are in front of the server in production, 1 if empty. |
 | `CLOUDINARY_URL` | Keeps pictures at Cloudinary instead of in a folder. |
 
 ## Commands

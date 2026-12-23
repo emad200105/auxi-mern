@@ -27,3 +27,16 @@ export function useRefreshNotes() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: [notes] });
 }
+
+// After saving one: shows it at once, and loads the lists again.
+export function useStoreNote() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshNotes();
+  return async (note) => {
+    const queryKey = [notes, 'one', note.id];
+    // One that is still on its way is older than this.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, note);
+    refresh();
+  };
+}

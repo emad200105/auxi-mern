@@ -138,6 +138,13 @@ export function Conversation({ query }) {
   // For a moment a sent message can be in both lists.
   const arrived = new Set(messages.map(({ clientId }) => clientId));
   const unsent = waiting.filter(({ clientId }) => !arrived.has(clientId));
+  // Also one that seemed to fail because only its answer got lost.
+  const delivered = waiting.find(({ clientId }) => arrived.has(clientId))?.clientId;
+  useEffect(() => {
+    if (delivered) drop(delivered);
+    // `drop` always does the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [delivered]);
 
   return (
     <section

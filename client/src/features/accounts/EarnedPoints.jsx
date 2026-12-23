@@ -21,6 +21,7 @@ export function EarnedPoints() {
     () =>
       onEarned(({ action, points, total, isLast }) => {
         addEarnedPoints(queryClient, total);
+        queryClient.invalidateQueries({ queryKey: ['people', 'ranking'] });
         if (action === 'timer') return;
         const end = isLast ? ` You have the most points for ${names[action]} today.` : '';
         notify(`+${counted(points, 'point')}.${end}`);

@@ -58,3 +58,11 @@ test('a real account has no banner', async () => {
   await screen.findByRole('heading', { name: 'Hello, Sam' });
   expect(screen.queryByRole('region', { name: 'Demo' })).not.toBeInTheDocument();
 });
+
+test('a new demo always opens at Home', async () => {
+  fakeServer({ 'GET /api/account': notLoggedIn, 'POST /api/demo': reply(201, { account: visitor }) });
+  const { address } = renderApp('/chat/old');
+  await userEvent.click(await screen.findByRole('button', { name: 'Try the demo' }));
+  await screen.findByRole('heading', { name: 'Hello, Demo student' });
+  expect(address()).toBe('/');
+});

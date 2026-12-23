@@ -109,3 +109,28 @@ test('points show at once and say when the day is full, then the message goes', 
   await go(6100);
   expect(screen.queryByText(text)).not.toBeInTheDocument();
 });
+
+test('without a connection at the end, it is tried again until it works', async () => {
+  const { answers } = await openTimer({ 'GET /api/timer': running(5000) });
+  answers['GET /api/timer'] = offline;
+  await go(5400);
+  expect(screen.getByRole('timer')).toHaveTextContent('00:00');
+  answers['GET /api/timer'] = reply(200, { timer: null, finished: { minutes: 25 }, earned: null });
+  await go(10_100);
+  expect(await notice('Well done, 25 minutes of focus.')).toBeInTheDocument();
+});
+
+test('starting keeps the focus near, and new points load the ranking again', async () => {
+  const { answers, requests } = await openTimer({ 'POST /api/timer': running(5000) }, '/');
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(button('5 min'));
+  await screen.findByRole('button', { name: 'Pause' });
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Focus timer' })).toHaveFocus());
+
+  const looks = () => requests.filter(({ path }) => path.includes('ranking')).length;
+  const before = looks();
+  const earned = { action: 'timer', points: 5, total: 5, isLast: false };
+  answers['GET /api/timer'] = reply(200, { timer: null, finished: { minutes: 5 }, earned });
+  await go(5400);
+  await waitFor(() => expect(looks()).toBe(before + 1));
+});

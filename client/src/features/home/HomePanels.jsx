@@ -1,7 +1,6 @@
 import { Loaded } from '../../components/Loaded.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { TextLink } from '../../components/TextLink.jsx';
-import { counted } from '../../lib/counted.js';
 import { EventList } from '../calendar/EventList.jsx';
 import { useNextEvents } from '../calendar/useEvents.js';
 import { Ranking } from '../people/Ranking.jsx';
@@ -74,7 +73,7 @@ export function EventsPanel() {
           events.length > 0 ? (
             <>
               <EventList label="Upcoming events" events={events.slice(0, 4)} withDay />
-              {events.length > 4 && <p>{`${counted(events.length - 4, 'more event')} ahead.`}</p>}
+              {events.length > 4 && <p>There is more in the calendar.</p>}
             </>
           ) : (
             <p>No events ahead.</p>

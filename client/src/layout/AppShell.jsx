@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Avatar } from '../components/Avatar.jsx';
 import { EarnedPoints } from '../features/accounts/EarnedPoints.jsx';
@@ -7,6 +8,7 @@ import { useTimerEnd } from '../features/timer/useTimer.js';
 import { useLive } from '../lib/useLive.js';
 import { navigation } from './navigation.js';
 import { Notices } from './Notices.jsx';
+import { useKeepFocus } from './useKeepFocus.js';
 
 const isAt = (pathname, to) => pathname === to || pathname.startsWith(`${to}/`);
 
@@ -50,6 +52,8 @@ export function AppShell({ account, children }) {
   useTimerEnd();
   useLive();
   const unreadCount = useUnreadCount();
+  const mainRef = useRef(null);
+  useKeepFocus(mainRef);
   return (
     <div className="flex min-h-dvh max-desk:flex-col">
       <a
@@ -82,6 +86,7 @@ export function AppShell({ account, children }) {
       </div>
 
       <main
+        ref={mainRef}
         id="content"
         tabIndex={-1}
         // How much room the banner takes, for pages that fill the screen, such as a chat.

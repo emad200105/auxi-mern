@@ -14,9 +14,18 @@ export function Notices() {
   useEffect(() => {
     if (!notice) return;
     const silence = announce(notice.text);
-    const timer = setTimeout(() => setNotice(null), shownFor);
+    // The time only counts once the page is in view.
+    let timer;
+    function begin() {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', begin);
+      timer = setTimeout(() => setNotice(null), shownFor);
+    }
+    document.addEventListener('visibilitychange', begin);
+    begin();
     return () => {
       silence();
+      document.removeEventListener('visibilitychange', begin);
       clearTimeout(timer);
     };
   }, [notice]);

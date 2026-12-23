@@ -6,6 +6,8 @@ import { useAccount } from './useAccount.js';
 export function LoggedOutOnly() {
   const { account } = useAccount();
   const { state } = useLocation();
-  if (account) return <Navigate to={returnAddress(state?.from)} replace />;
+  // A new demo has nothing at an old address.
+  const address = account?.demoEndsAt ? '/' : returnAddress(state?.from);
+  if (account) return <Navigate to={address} replace />;
   return <Outlet />;
 }

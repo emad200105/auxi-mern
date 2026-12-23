@@ -5,6 +5,7 @@ import { counted } from '../../lib/counted.js';
 import { notify } from '../../lib/notices.js';
 
 const queryKey = ['timer'];
+const tryAgainAfter = 10_000;
 
 // The server keeps the time. Its answer says how much is left, and here that is turned
 // into a moment on this device's own clock, right when the answer arrives.
@@ -71,8 +72,17 @@ export function useTimerEnd() {
   useEffect(() => {
     if (!timer?.isRunning) return;
     // A little later, so that the server's clock has passed the end as well.
+    let isOver = false;
     const wait = Math.max(0, timer.endsAt - Date.now()) + 300;
-    const timeout = setTimeout(refetch, wait);
-    return () => clearTimeout(timeout);
+    let timeout = setTimeout(look, wait);
+    async function look() {
+      const { error } = await refetch();
+      // Without a connection it is tried again until there is one.
+      if (error && !isOver) timeout = setTimeout(look, tryAgainAfter);
+    }
+    return () => {
+      isOver = true;
+      clearTimeout(timeout);
+    };
   }, [timer, refetch]);
 }

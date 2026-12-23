@@ -11,11 +11,16 @@ const demoOverNotice = 'The demo is over. You can open a new one.';
 
 // Whenever another person, or nobody, takes the place of the one who was logged in,
 // that person's requests and data go.
-function forgetPrevious(queryClient, nextAccount) {
+//
+// `staysFor` is the id of someone whose unsaved texts may stay: these have it in their key.
+function forgetPrevious(queryClient, nextAccount, staysFor = nextAccount?.id) {
   const previous = queryClient.getQueryData(accountKey)?.account;
   if (previous?.id === nextAccount?.id) return;
   cancelRequests();
-  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== accountKey[0] });
+  const isUnsaved = ([kind, owner]) => ['draft', 'outbox'].includes(kind) && owner === staysFor;
+  queryClient.removeQueries({
+    predicate: ({ queryKey }) => queryKey[0] !== accountKey[0] && !isUnsaved(queryKey),
+  });
 }
 
 // Every change to the account in the cache goes through here. `getNext` receives what
@@ -87,7 +92,8 @@ export async function fetchAccount({ client, signal }) {
 
   // Another tab may have logged out, or logged in as someone else.
   const current = client.getQueryData(accountKey);
-  forgetPrevious(client, account);
+  // Someone whose login ended without their doing finds their texts again.
+  forgetPrevious(client, account, account ? account.id : current?.account?.id);
   if (account) return { account };
   if (current?.account) {
     return { account: null, notice: current.account.demoEndsAt ? demoOverNotice : loggedOutNotice };

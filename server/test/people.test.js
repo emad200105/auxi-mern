@@ -212,6 +212,15 @@ describe('the ranking', () => {
   });
 });
 
+test('something that cannot be an id is not found', async () => {
+  for (const what of ['follow', 'block']) {
+    await ann.agent.put(`/api/people/nope/${what}`).expect(404);
+    await ann.agent.delete(`/api/people/nope/${what}`).expect(404);
+  }
+  const upTo = missingId;
+  await ann.agent.put('/api/chats/nope/read').send({ upTo }).expect(404);
+});
+
 test('follows and blocks go with the account, on both sides', async () => {
   await follow(ann, bob);
   await follow(cat, ann);

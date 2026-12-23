@@ -16,34 +16,45 @@ import { useFlash } from '../../lib/useFlash.js';
 import { useForm } from '../../lib/useForm.js';
 import { useIsOpen } from '../../lib/useIsOpen.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
-import { useNote, useRefreshNotes } from './useNotes.js';
+import { useNote, useRefreshNotes, useStoreNote } from './useNotes.js';
 
 const empty = { title: '', text: '', shared: false };
 const fields = Object.keys(empty);
+// A field that was not edited has no value of its own and shows the saved one, so a change
+// from another device appears here and is never undone.
+const untouched = { title: undefined, text: undefined, shared: undefined };
 
 // Writes a new note, or changes `note` if there is one.
 function NoteForm({ note }) {
   const flash = useFlash();
   const refresh = useRefreshNotes();
+  const store = useStoreNote();
   const navigate = useNavigate();
   const isOpen = useIsOpen();
-  const { draft, keep } = useDraft(`note ${note?.id ?? 'new'}`);
-  const [saved, setSaved] = useState(() => note ?? empty);
+  const { draft, keep, forget } = useDraft(`note ${note?.id ?? 'new'}`);
+  const saved = note ?? empty;
+  const isEdited = (values, field) => values[field] !== undefined && values[field] !== saved[field];
 
   const form = useForm({
-    initialValues: draft ?? { title: saved.title, text: saved.text, shared: saved.shared },
-    send: async (body) => {
+    initialValues: draft ?? untouched,
+    send: async (values) => {
+      const edited = fields.filter((field) => isEdited(values, field));
+      const changes = Object.fromEntries(edited.map((field) => [field, values[field]]));
       if (note) {
-        const { note: changed } = await api(`/notes/${note.id}`, { method: 'PATCH', body }).catch(
-          explainMissing('note'),
-        );
-        setSaved(changed);
-        refresh();
-        const { title, text, shared } = changed;
-        return { values: { title, text, shared }, done: 'Note saved.' };
+        if (edited.length === 0) return { values: untouched, done: 'Nothing has changed.' };
+        const { note: changed } = await api(`/notes/${note.id}`, {
+          method: 'PATCH',
+          body: changes,
+        }).catch(explainMissing('note'));
+        forget();
+        await store(changed);
+        return { values: untouched, done: 'Note saved.' };
       }
-      const { note: added } = await api('/notes', { method: 'POST', body });
-      keep(null);
+      const { note: added } = await api('/notes', {
+        method: 'POST',
+        body: { ...empty, ...changes },
+      });
+      forget();
       refresh();
       if (isOpen()) {
         navigate(`/notes/${added.id}`, { replace: true, state: { flash: 'Note saved.' } });
@@ -51,7 +62,8 @@ function NoteForm({ note }) {
     },
   });
 
-  const isChanged = fields.some((field) => form.values[field] !== saved[field]);
+  const isChanged = fields.some((field) => isEdited(form.values, field));
+  const shown = (field) => form.values[field] ?? saved[field];
   useEffect(() => keep(isChanged ? form.values : null));
 
   return (
@@ -62,9 +74,16 @@ function NoteForm({ note }) {
       {flash && !isChanged && !form.result && (
         <StatusMessage kind="success">{flash}</StatusMessage>
       )}
-      <Field {...form.fieldProps('title')} label="Title" autoComplete="off" readOnly={form.busy} />
+      <Field
+        {...form.fieldProps('title')}
+        value={shown('title')}
+        label="Title"
+        autoComplete="off"
+        readOnly={form.busy}
+      />
       <Field
         {...form.fieldProps('text')}
+        value={shown('text')}
         label="Note"
         as="textarea"
         rows={16}
@@ -72,6 +91,7 @@ function NoteForm({ note }) {
       />
       <Checkbox
         {...form.checkProps('shared')}
+        checked={shown('shared')}
         disabled={form.busy}
         label="Share with followers"
         hint="Anyone can follow you, so treat a shared note as public."

@@ -41,9 +41,8 @@ export function createApp({
   live.onPresence((userId) => tellPartners(userId, live));
   app.locals.live = live;
 
-  // Render puts one proxy in front of the server; without this every visitor
-  // would seem to come from the proxy's address.
-  if (config.isProduction) app.set('trust proxy', 1);
+  // Without this every visitor would seem to come from the proxy's address.
+  if (config.isProduction) app.set('trust proxy', config.proxyCount);
 
   const imgSrc = ["'self'", 'data:'];
   if (config.cloudinary) imgSrc.push(`https://res.cloudinary.com/${config.cloudinary.cloudName}/`);
@@ -55,8 +54,9 @@ export function createApp({
   });
   app.use(express.json({ limit: '100kb' }));
 
-  // Before the sessions, so it answers without reading them.
-  app.get('/api/health', (req, res) => res.json({ ok: true }));
+  // Before the sessions, so it answers without reading them. The address is for checking
+  // PROXY_COUNT: see docs/deploy.md.
+  app.get('/api/health', (req, res) => res.json({ ok: true, yourAddress: req.ip }));
   app.use('/api', sameOrigin(config), sessions);
   app.use('/api/account', accountRoutes());
   app.use('/api/google', googleRoutes({ config, google: createGoogle(config) }));

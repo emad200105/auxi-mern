@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
-import { failure, fakeServer, offline, reply, sam } from '../../../test/fakeServer.js';
+import { failure, fakeServer, notLoggedIn, offline, reply, sam } from '../../../test/fakeServer.js';
 import { renderApp } from '../../../test/renderApp.jsx';
 
 const graphs = {
@@ -91,7 +91,7 @@ test('a new note is private unless chosen otherwise, and opens once saved', asyn
   });
 });
 
-test('changing a note saves all of it, and a failure keeps the text', async () => {
+test('changing a note saves what was changed, and a failure keeps the text', async () => {
   const { answers, requests } = await open('/notes/n1', { 'PATCH /api/notes/n1': offline }, 'Graphs');
   await userEvent.type(screen.getByLabelText('Note'), '!');
   await userEvent.click(screen.getByLabelText('Share with followers'));
@@ -103,7 +103,6 @@ test('changing a note saves all of it, and a failure keeps the text', async () =
   await userEvent.click(button('Save note'));
   expect(await inPage('Note saved.')).toBeInTheDocument();
   expect(requests.findLast(({ method }) => method === 'PATCH').body).toEqual({
-    title: 'Graphs',
     text: 'BFS uses a queue!',
     shared: true,
   });
@@ -166,4 +165,61 @@ test('a note that is gone says so', async () => {
   });
   renderApp('/notes/n1');
   expect(await screen.findByText("This note doesn't exist any more.")).toBeInTheDocument();
+});
+
+const lookAgain = () =>
+  act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+test('a change from another device appears, and sharing does not undo it', async () => {
+  const { answers, requests, queryClient } = await open('/notes/n1', {}, 'Graphs');
+  const newer = { ...graphs, text: 'Newer text' };
+  answers['GET /api/notes/n1'] = reply(200, { note: newer });
+  await act(async () => queryClient.invalidateQueries({ queryKey: ['notes'] }));
+  await waitFor(() => expect(screen.getByLabelText('Note')).toHaveValue('Newer text'));
+
+  answers['PATCH /api/notes/n1'] = (body) => reply(200, { note: { ...newer, ...body } });
+  await userEvent.click(screen.getByLabelText('Share with followers'));
+  await userEvent.click(button('Save note'));
+  expect(await inPage('Note saved.')).toBeInTheDocument();
+  expect(requests.findLast(({ method }) => method === 'PATCH').body).toEqual({ shared: true });
+});
+
+test('unsaved text survives a login that ended by itself, for the same person', async () => {
+  const { answers } = await open('/notes/new', {}, 'New note');
+  await userEvent.type(screen.getByLabelText('Note'), 'Long text');
+  answers['GET /api/account'] = notLoggedIn;
+  await lookAgain();
+  await heading('Log in');
+  answers['POST /api/account/login'] = reply(200, { account: sam });
+  answers['GET /api/account'] = reply(200, { account: sam });
+  await userEvent.type(screen.getByLabelText('Email'), 'sam@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'password123');
+  await userEvent.click(button('Log in'));
+  await heading('New note');
+  expect(screen.getByLabelText('Note')).toHaveValue('Long text');
+});
+
+test('unsaved text on screen does not reach someone who logs in from another tab', async () => {
+  const { answers, queryClient } = await open('/notes/new', {}, 'New note');
+  await userEvent.type(screen.getByLabelText('Note'), 'Secret');
+  answers['GET /api/account'] = reply(200, { account: { ...sam, id: '2', displayName: 'Ann' } });
+  await lookAgain();
+  await waitFor(() => expect(screen.getByLabelText('Note')).toHaveValue(''));
+  await userEvent.click(link('Home'));
+  await userEvent.click(link('Notes'));
+  await userEvent.click(link('New note'));
+  expect(screen.getByLabelText('Note')).toHaveValue('');
+  expect(queryClient.getQueryData(['draft', '2', 'note new'])).toBeUndefined();
+});
+
+test('leaving while a new note is being saved does not bring it back', async () => {
+  let answer;
+  await open('/notes/new', { 'POST /api/notes': () => new Promise((resolve) => (answer = resolve)) }, 'New note');
+  await userEvent.type(screen.getByLabelText('Title'), 'Graphs');
+  await userEvent.click(button('Save note'));
+  await userEvent.click(link('All notes'));
+  await heading('Notes');
+  await act(async () => answer(reply(201, { note: graphs })));
+  await userEvent.click(link('New note'));
+  expect(screen.getByLabelText('Title')).toHaveValue('');
 });

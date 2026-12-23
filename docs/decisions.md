@@ -131,7 +131,7 @@ makes it.
 | One timer for each person | Two at once would earn twice for the same time | |
 | A timer that ended while Auxi was closed counts at the next visit | The time was real | |
 | A paused timer is dropped after a day | Nobody comes back to it | |
-| The end is told by a message in the app and in the title of the tab, without a sound | Sounds disturb a library | It is easy to miss when Auxi is not in sight |
+| The end is told by a message in the app, without a sound. It waits until the page is looked at | Sounds disturb a library | It is easy to miss when Auxi is not in sight |
 
 ## Points
 

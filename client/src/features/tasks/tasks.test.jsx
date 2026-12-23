@@ -92,3 +92,11 @@ test('changing the group moves it, and deleting asks first', async () => {
   await userEvent.click(dialog().getByRole('button', { name: 'Delete task' }));
   await waitFor(() => expect(screen.queryByText('Essay')).not.toBeInTheDocument());
 });
+
+test('the focus stays near a task that was ticked off or deleted', async () => {
+  await openTasks([essay, { ...essay, id: 't2', title: 'Report' }]);
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Essay' }));
+  await screen.findByText('Finished (1)');
+  await waitFor(() => expect(screen.getByRole('region', { name: /Do first/ })).toContainElement(document.activeElement));
+  expect(document.body).not.toHaveFocus();
+});

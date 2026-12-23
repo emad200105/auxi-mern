@@ -42,6 +42,8 @@ test('another day and another month', async () => {
   await userEvent.click(button('Wednesday, January 6'));
   expect(screen.getByText('Nothing planned.')).toBeInTheDocument();
   await userEvent.click(button('Month after'));
+  // Nothing is said about a day of a month that is not on screen.
+  expect(screen.getByRole('heading', { name: 'Monday, February 1' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'February 2027' })).toBeInTheDocument();
   await userEvent.click(button('Today'));
   expect(screen.getByRole('heading', { name: 'January 2027' })).toBeInTheDocument();
@@ -103,4 +105,13 @@ test('an event can be changed and deleted', async () => {
   await userEvent.click(dialog().getByRole('button', { name: 'Delete event' }));
   await userEvent.click(dialog().getByRole('button', { name: 'Delete event' }));
   await waitFor(() => expect(requests.some(({ method }) => method === 'DELETE')).toBe(true));
+});
+
+test('a month that does not load is not called empty', async () => {
+  await openCalendar({ [february]: offline });
+  await userEvent.click(button('Month after'));
+  expect(await screen.findByText('Could not be loaded.')).toBeInTheDocument();
+  expect(screen.queryByText('Nothing planned.')).not.toBeInTheDocument();
+  await userEvent.click(button('Month before'));
+  expect(screen.getByRole('heading', { name: 'Tuesday, January 5' })).toBeInTheDocument();
 });
