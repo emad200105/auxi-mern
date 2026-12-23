@@ -7,6 +7,8 @@ const shape =
 const variants = {
   primary: 'bg-ink text-white hover:bg-ink/85',
   plain: 'bg-white text-ink hover:bg-grey',
+  // The one thing on a page to do next.
+  accent: 'bg-coral text-ink hover:bg-coral/80',
   danger: 'bg-coral text-ink hover:bg-coral/80',
 };
 
