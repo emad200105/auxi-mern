@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { dayIn } from '../../shared/days.js';
 import { AppError } from '../../shared/errors.js';
 import { onAccountDelete } from '../accounts/accounts.service.js';
@@ -118,8 +119,18 @@ export async function addCard(user, deckId, card) {
   return toCard(saved, momentFor(user));
 }
 
+// Spaces around the text do not make it another card.
+const keyOf = ({ front, back }) => JSON.stringify([front.trim(), back.trim()]);
+
+// Skips what the deck already has. If the answer to this gets lost, the person can simply
+// send the same cards again.
 export async function addManyCards(user, deckId, cards) {
-  return { addedCount: (await saveCards(user, deckId, cards)).length };
+  const owned = { _id: deckId, owner: user._id };
+  const deck = found(await Deck.findOne(owned));
+  const existing = await Card.find({ owner: user._id, deck: deck._id }, 'front back');
+  const known = new Set(existing.map(keyOf));
+  const newCards = cards.filter((card) => !known.has(keyOf(card)));
+  return { addedCount: (await saveCards(user, deckId, newCards)).length };
 }
 
 export async function editCard(user, cardId, { front, back }) {
@@ -184,6 +195,7 @@ export async function reviewCard(user, cardId, choice) {
   const moment = momentFor(user);
   const card = found(await Card.findOne({ _id: cardId, owner }));
 
+  const ratingId = randomUUID();
   // Only saved if nobody rated the card since it was read, for example with a double
   // click, so one look at a card never counts twice.
   const rated =
@@ -192,24 +204,30 @@ export async function reviewCard(user, cardId, choice) {
       { _id: card._id, owner, reviewCount: card.reviewCount },
       {
         ...nextReview(card, choice, moment),
+        ratingId,
         beforeRating: scheduleOf(card),
         $inc: { reviewCount: 1 },
       },
     ));
   if (!rated) throw new AppError(409, 'not_due', 'This card is not due yet.');
-  return { reviewCount: card.reviewCount + 1 };
+  return { ratingId };
 }
 
-// `reviewCount` is what the rating answered with. If it is no longer the card's, that
-// rating was undone already or another one came after it.
-export async function undoRating(user, cardId, reviewCount) {
+// `ratingId` is what the rating answered with. If it is no longer the card's, that rating
+// was undone already or another one came after it.
+export async function undoRating(user, cardId, ratingId) {
   const owner = user._id;
   const card = found(await Card.findOne({ _id: cardId, owner }));
   const undone =
-    card.beforeRating &&
+    card.ratingId === ratingId &&
     (await Card.findOneAndUpdate(
-      { _id: card._id, owner, reviewCount },
-      { ...scheduleOf(card.beforeRating), beforeRating: null, $inc: { reviewCount: -1 } },
+      { _id: card._id, owner, ratingId },
+      {
+        ...scheduleOf(card.beforeRating),
+        ratingId: null,
+        beforeRating: null,
+        $inc: { reviewCount: -1 },
+      },
     ));
   if (!undone) throw new AppError(409, 'cannot_undo', 'This rating can no longer be undone.');
 }

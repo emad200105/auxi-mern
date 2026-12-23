@@ -303,6 +303,18 @@ describe('many cards at once', () => {
     expect(cards.map(({ front }) => front)).toEqual(some(12).map(({ front }) => front));
   });
 
+  test('skip what the deck already has, so sending them twice is harmless', async () => {
+    const deck = await addDeck(ann);
+    const other = await addDeck(ann);
+    await addCard(ann, other, { front: 'Q0', back: 'Back' });
+    // Typed in the normal form, which keeps spaces in front.
+    await addCard(ann, deck, { front: '  Q1', back: 'Back' });
+
+    expect((await addMany(deck, some(3)).expect(201)).body).toEqual({ addedCount: 2 });
+    expect((await addMany(deck, some(3)).expect(201)).body).toEqual({ addedCount: 0 });
+    expect(await Card.countDocuments({ deck: deck.id })).toBe(3);
+  });
+
   test('one bad card means none are saved', async () => {
     const deck = await addDeck(ann);
 

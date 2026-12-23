@@ -1,5 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
 import { expect, test } from 'vitest';
 import { failure, fakeServer, offline, reply, sam } from '../../../test/fakeServer.js';
 import { renderApp } from '../../../test/renderApp.jsx';
@@ -22,13 +24,22 @@ const button = (name) => screen.getByRole('button', { name });
 const textBox = () => screen.getByLabelText('Cards, one per line');
 const type = (text) => fireEvent.change(textBox(), { target: { value: text } });
 
+let goBack;
+function BackButton() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    goBack = () => navigate(-1);
+  });
+  return null;
+}
+
 async function openAddMany(answers) {
   const server = fakeServer({
     'GET /api/account': reply(200, { account: sam }),
     'GET /api/decks/d1': deckWith(),
     ...answers,
   });
-  const app = renderApp('/flashcards/d1/add');
+  const app = renderApp('/flashcards/d1/add', <BackButton />);
   await screen.findByLabelText('Cards, one per line');
   return { ...server, ...app };
 }
@@ -101,6 +112,50 @@ test('a failed save keeps the text, and trying again skips what did arrive', asy
   expect(screen.getByText('3 cards are already there and will be skipped.')).toBeInTheDocument();
   expect(button('Add cards')).toBeDisabled();
   expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(1);
+});
+
+test('trying again without a new list works, because the server skips what it has', async () => {
+  const { answers } = await openAddMany({ [path]: offline });
+  type(list);
+  answers['GET /api/decks/d1'] = offline;
+  await userEvent.click(button('Add 3 cards'));
+  await screen.findByRole('alert');
+
+  answers['GET /api/decks/d1'] = deckWith();
+  answers[path] = reply(201, { addedCount: 0 });
+  await userEvent.click(button('Add 3 cards'));
+
+  await screen.findByRole('heading', { level: 1, name: 'HTTP' });
+  expect(
+    screen.getByText('All of these cards were already in this deck.', { selector: 'main *' }),
+  ).toBeInTheDocument();
+});
+
+test('leaving while it saves does not pull the person back', async () => {
+  let answer;
+  const { address } = await openAddMany({ [path]: () => new Promise((resolve) => (answer = resolve)) });
+  type(list);
+  await userEvent.click(button('Add 3 cards'));
+  await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+  await screen.findByRole('heading', { level: 1, name: 'Settings' });
+
+  await act(async () => answer(reply(201, { addedCount: 3 })));
+
+  expect(address()).toBe('/settings');
+});
+
+test('"3 cards added." is said once', async () => {
+  await openAddMany({ [path]: reply(201, { addedCount: 3 }) });
+  type(list);
+  await userEvent.click(button('Add 3 cards'));
+  await screen.findByText('3 cards added.', { selector: 'main *' });
+
+  await userEvent.click(screen.getByRole('link', { name: 'All decks' }));
+  await screen.findByRole('heading', { level: 1, name: 'Flashcards' });
+  await act(async () => goBack());
+
+  await screen.findByRole('heading', { level: 1, name: 'HTTP' });
+  expect(screen.queryByText('3 cards added.', { selector: 'main *' })).not.toBeInTheDocument();
 });
 
 test('a deck deleted meanwhile says so and keeps the text', async () => {

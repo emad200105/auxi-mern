@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/Button.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
@@ -20,8 +20,13 @@ import { useDeck, useRefreshFlashcards } from './useFlashcards.js';
 function Deck({ deck, cards }) {
   const refresh = useRefreshFlashcards();
   const navigate = useNavigate();
-  // Set by the page that adds many cards.
-  const addedCount = useLocation().state?.addedCount;
+  // Set by the page that adds many cards. Taken out of the browser's history at once, so
+  // it is not said again after Back or a reload.
+  const { pathname, state } = useLocation();
+  const [addedCount] = useState(state?.addedCount);
+  useEffect(() => {
+    if (state) navigate(pathname, { replace: true, state: null });
+  }, [state, pathname, navigate]);
   // Which dialog is open: 'rename', 'delete' or none.
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
@@ -56,8 +61,12 @@ function Deck({ deck, cards }) {
         </div>
       </header>
 
-      {addedCount && (
-        <StatusMessage kind="success">{`${counted(addedCount, 'card')} added.`}</StatusMessage>
+      {addedCount !== undefined && (
+        <StatusMessage kind="success">
+          {addedCount > 0
+            ? `${counted(addedCount, 'card')} added.`
+            : 'All of these cards were already in this deck.'}
+        </StatusMessage>
       )}
 
       <div className="flex flex-wrap items-start gap-5.5">

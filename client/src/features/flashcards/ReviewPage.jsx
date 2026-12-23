@@ -42,9 +42,21 @@ export function ReviewPage() {
   // The last rating, as long as it can be undone.
   const [lastRating, setLastRating] = useState(null);
   const [undoneId, setUndoneId] = useState(null);
+  // Goes up whenever another card comes to the front.
+  const [turn, setTurn] = useState(0);
   const { cards, dueCount, againInSeconds } = reviews.data ?? { cards: [] };
 
+  // A missed card can be back by itself, and is then simply rated again.
+  const canUndo = lastRating && cards.every((card) => card.id !== lastRating.card.id);
+
+  function goOn() {
+    setTurn((number) => number + 1);
+    setUndoneId(null);
+    reviews.drop();
+  }
+
   function putBack(card) {
+    setTurn((number) => number + 1);
     // First, because the card looks at it when it appears.
     setUndoneId(card.id);
     setReviewedCount((count) => count - 1);
@@ -56,16 +68,16 @@ export function ReviewPage() {
     if (cards.length > 0) {
       return (
         <ReviewCard
-          key={cards[0].id}
+          // The id alone is not enough, because the same card can come twice in a row.
+          key={`${turn} ${cards[0].id}`}
           card={cards[0]}
           startWithAnswer={cards[0].id === undoneId}
           onRated={(rating) => {
             setReviewedCount((count) => count + 1);
             setLastRating(rating);
-            setUndoneId(null);
-            reviews.drop();
+            goOn();
           }}
-          onGone={reviews.drop}
+          onGone={goOn}
         />
       );
     }
@@ -98,18 +110,19 @@ export function ReviewPage() {
           <TextLink to="/flashcards">All decks</TextLink>
         )}
       </div>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <PageHeading>Review</PageHeading>
-        {cards.length > 0 && <p className="font-semibold">{`${dueCount.toLocaleString('en')} left`}</p>}
-      </header>
+      <PageHeading>Review</PageHeading>
+      {/* Always as high as the Undo button, so the card does not move when that comes and
+          goes. Above the card, so that the second tap of a double tap can hit neither a
+          choice nor Undo by accident. */}
+      <div className="-my-2 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
+        {cards.length > 0 && (
+          <p className="font-semibold">{`${dueCount.toLocaleString('en')} left`}</p>
+        )}
+        {canUndo && (
+          <UndoBar key={lastRating.ratingId} rating={lastRating} onUndone={putBack} />
+        )}
+      </div>
       {content()}
-      {lastRating && (
-        <UndoBar
-          key={`${lastRating.card.id} ${lastRating.reviewCount}`}
-          rating={lastRating}
-          onUndone={putBack}
-        />
-      )}
     </div>
   );
 }

@@ -23,6 +23,7 @@ makes it.
 | Text on a colour is always ink | It stays readable for everyone | No coloured text |
 | Quieter grey text only on white | On grey or a colour its contrast would be too low | |
 | Offset shadows only on flashcards | They make the main feature stand out | |
+| A page that chooses its own focus, such as a review with its question, wins over the general rule | The general rule puts the focus at the top of a new page | |
 | A button that is working keeps the keyboard focus and ignores presses | Switching it off would throw keyboard users back to the top of the page | A little more code in the button |
 | Deleting always asks first, even for a picture | Nothing is lost by a slip | One extra click |
 
@@ -52,17 +53,25 @@ makes it.
 | Only a due card can be rated | Rating early would stretch the waits, and a double click cannot count twice | No extra practice for the schedule; cards can still be read |
 | After Again a card waits 10 minutes and starts over | Seeing it at once only tests short memory | The person may have to wait for the last cards |
 | The last rating can be undone, one step back and only while the review is open | It fixes a slip, which people notice right away | Older mistakes stay |
+| Undo also works with Z, alone or with Ctrl or Cmd | People are used to it, and reviews can be done with the keyboard alone | |
+| Undo sits above the card, in a row that is always there | The second tap of a double tap can then hit neither a choice nor Undo | One row of space |
+| Each rating has its own id, which undo needs | An old undo can never take back a newer rating | One more field on a card |
+| Rating and undoing never run at the same time | Both change which card is next | A press during the other one is ignored |
+| A rating whose answer from the server got lost cannot be undone | The page does not know its id | Rare; the card comes back on its schedule |
 | An undone card returns with its answer showing | The person has just read it and only wants to choose again | |
 | Practice goes through a deck at any time, and never changes a schedule | Reading cards early would stretch their waits for no reason | The two are separate, which the page says |
 | Practice has two choices, "Knew it" and "Didn't know it" | There is nothing to schedule, only right or wrong | |
 | A practice round keeps its cards and order, whatever changes meanwhile | The score at the end would otherwise not add up | A card added meanwhile waits for the next round |
+| After a round, only the missed cards can be practised | Those are the ones that need it | |
 | A practice score is not saved | It is for the person, right now | No history of scores |
 | Editing a card keeps its schedule | Fixing a typo should not reset months of reviews | A card changed into a new question keeps its old wait |
 | Decks and cards are found by id, so two decks may share a name | The original used names, and mixed things up | |
 | Many cards can be pasted at once, one per line, with a preview first | Typing them one by one is slow | Cards with several lines need the normal form |
 | A line is split at a Tab, or else at the first `\|` with a space on each side | A Tab is what a spreadsheet pastes, and code such as `a \|\| b` stays whole | `409\|Conflict` without spaces is reported as a problem |
 | All pasted cards are saved, or none | Nobody has to find out which half arrived | One bad line holds up the rest, so the preview says which |
-| Pasted cards that are already in the deck are skipped | Pasting twice, or trying again after a lost connection, adds nothing double | Two cards that are meant to be the same need the normal form |
+| Pasted cards that are already in the deck are skipped, by the server itself | Pasting twice, or trying again after a lost connection, adds nothing double | Two cards that are meant to be the same need the normal form. If the first try is still being saved, the second can still double it |
+| More than two columns, or a line break inside a pasted cell, is reported as a problem | Guessing would make broken cards | Those cards need the normal form |
+| The preview shows the first 20 cards | It is there to check the reading, and stays fast | |
 | At most 100 cards and 20,000 characters at a time | It keeps requests small | Long lists go in parts |
 | Text only, up to 1,000 characters a side, with line breaks kept | Short cards work best, and code stays readable | No pictures or formatting on cards |
 | The next card appears only once the rating is saved | A lost connection can never lose a review | A short wait on a slow connection. If only the server's answer is lost, the first choice stays, whatever is pressed next |

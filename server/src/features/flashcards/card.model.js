@@ -17,7 +17,8 @@ const cardSchema = new mongoose.Schema({
   front: { type: String, required: true },
   back: { type: String, required: true },
   ...scheduleFields,
-  // The schedule from before the last rating, so that one can be undone.
+  // The last rating, as long as it can be undone: its id, and the schedule before it.
+  ratingId: { type: String, default: null },
   beforeRating: { type: new mongoose.Schema(scheduleFields, { _id: false }), default: null },
   // Every review, so a card that was never reviewed can be called new.
   reviewCount: { type: Number, default: 0 },

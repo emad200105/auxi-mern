@@ -22,18 +22,17 @@ beforeEach(async () => {
 
 const saved = () => Card.findById(card.id).lean();
 const rate = async (choice) =>
-  (await ann.agent.post(`/api/cards/${card.id}/review`).send({ choice }).expect(200)).body.reviewCount;
-const undo = (reviewCount, { agent } = ann) =>
-  agent.post(`/api/cards/${card.id}/undo`).send({ reviewCount });
+  (await ann.agent.post(`/api/cards/${card.id}/review`).send({ choice }).expect(200)).body.ratingId;
+const undo = (ratingId, { agent } = ann) =>
+  agent.post(`/api/cards/${card.id}/undo`).send({ ratingId });
 
 test.each(['again', 'hard', 'good', 'easy'])('undo of %s puts the card back exactly', async (choice) => {
   await Card.updateOne({ _id: card.id }, { ease: 1.9, intervalDays: 12, streak: 3, reviewCount: 5 });
   const before = await saved();
 
-  const reviewCount = await rate(choice);
-  expect(reviewCount).toBe(6);
-  expect(await saved()).not.toEqual(before);
-  await undo(reviewCount).expect(204);
+  const ratingId = await rate(choice);
+  expect((await saved()).reviewCount).toBe(6);
+  await undo(ratingId).expect(204);
 
   expect(await saved()).toEqual(before);
 });
@@ -56,15 +55,14 @@ test('a new card is new again', async () => {
 
 test('only the last rating can be undone', async () => {
   await Card.updateOne({ _id: card.id }, { reviewCount: 5 });
-  const reviewCount = await rate('good');
-  await undo(reviewCount).expect(204);
+  const ratingId = await rate('good');
+  await undo(ratingId).expect(204);
   const before = await saved();
 
-  for (const count of [reviewCount, reviewCount - 1]) {
-    const res = await undo(count);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('cannot_undo');
-  }
+  const res = await undo(ratingId);
+
+  expect(res.status).toBe(409);
+  expect(res.body.error.code).toBe('cannot_undo');
   expect(await saved()).toEqual(before);
 });
 
@@ -79,40 +77,51 @@ test('is refused when the card was rated again since', async () => {
   expect(await saved()).toEqual(before);
 });
 
-test('two undos at the same moment count once', async () => {
-  const reviewCount = await rate('good');
+test('an old undo never takes back a newer rating', async () => {
+  const first = await rate('good');
+  await undo(first).expect(204);
+  await rate('easy');
+  const before = await saved();
 
-  const results = await Promise.all([undo(reviewCount), undo(reviewCount)]);
+  await undo(first).expect(409);
+
+  expect(await saved()).toEqual(before);
+});
+
+test('two undos at the same moment count once', async () => {
+  const ratingId = await rate('good');
+
+  const results = await Promise.all([undo(ratingId), undo(ratingId)]);
 
   expect(results.map(({ status }) => status).sort()).toEqual([204, 409]);
   expect((await saved()).reviewCount).toBe(0);
 });
 
 test('keeps an edit made after the rating', async () => {
-  const reviewCount = await rate('good');
+  const ratingId = await rate('good');
   await ann.agent.patch(`/api/cards/${card.id}`).send({ front: 'New', back: 'Text' }).expect(200);
 
-  await undo(reviewCount).expect(204);
+  await undo(ratingId).expect(204);
 
   expect(await saved()).toMatchObject({ front: 'New', back: 'Text', reviewCount: 0 });
 });
 
 test("someone else's card is \"not found\", and a login is needed", async () => {
-  const reviewCount = await rate('good');
+  const ratingId = await rate('good');
   const before = await saved();
   const visitor = { agent: request.agent(server.app).set('Origin', server.config.appOrigin) };
 
-  await undo(reviewCount, await registeredAgent(server.app)).expect(404);
-  await undo(reviewCount, visitor).expect(401);
+  await undo(ratingId, await registeredAgent(server.app)).expect(404);
+  await undo(ratingId, visitor).expect(401);
 
   expect(await saved()).toEqual(before);
 });
 
-test.each([undefined, '1', -1, 1.5])('refuses the count %j', async (count) => {
+test.each([undefined, null, '', 1, { $ne: null }])('refuses the rating %j', async (ratingId) => {
   await rate('good');
 
-  const res = await undo(count);
+  const res = await undo(ratingId);
 
   expect(res.status).toBe(400);
-  expect(res.body.error.fields.reviewCount).toBeTruthy();
+  expect(res.body.error.fields.ratingId).toBe('Say which rating to undo.');
 });

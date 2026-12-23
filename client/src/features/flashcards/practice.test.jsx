@@ -108,6 +108,16 @@ describe('Practice', () => {
     expect(await screen.findByText('This deck has no cards yet.')).toBeInTheDocument();
   });
 
+  test('starts once an empty deck gets its first cards', async () => {
+    const { answers } = await openPractice(reply(200, { deck, cards: [] }));
+    await screen.findByText('This deck has no cards yet.');
+    answers['GET /api/decks/d1'] = reply(200, { deck, cards: [card(1)] });
+
+    await act(async () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+    expect(await screen.findByText('Q1')).toBeInTheDocument();
+  });
+
   test('of a deck that does not exist says so', async () => {
     await openPractice(failure(404, 'not_found', 'Not found'));
 

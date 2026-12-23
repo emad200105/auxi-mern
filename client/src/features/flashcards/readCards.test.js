@@ -9,6 +9,9 @@ test.each([
   ['409\tConflict', '409', 'Conflict'],
   // A Tab wins, because it is what a spreadsheet puts between columns.
   ['a | b\tc', 'a | b', 'c'],
+  ['409\tConflict\t\t', '409', 'Conflict'],
+  ['"Yes" | "No"', '"Yes"', '"No"'],
+  ['5" pipe | 13 cm', '5" pipe', '13 cm'],
   ['a || b | Either one', 'a || b', 'Either one'],
   ['a | b | c', 'a', 'b | c'],
 ])('reads %j', (line, front, back) => {
@@ -35,6 +38,9 @@ describe('problems', () => {
     ['409|Conflict', 'Put " | " or a Tab between the front and the back.'],
     ['\tConflict', 'The front is empty.'],
     ['409\t ', 'The back is empty.'],
+    ['a\tb\tc', 'There are more than two columns.'],
+    ['"first line', 'A line break inside a cell does not work here. Use the normal form for this card.'],
+    ['a\t"first line', 'A line break inside a cell does not work here. Use the normal form for this card.'],
     [`${'a'.repeat(1001)} | b`, 'The front is longer than 1,000 characters.'],
     [`a | ${'b'.repeat(1001)}`, 'The back is longer than 1,000 characters.'],
   ])('%j', (line, message) => {
@@ -68,4 +74,8 @@ test('skips what is already in the deck, or twice in the text', () => {
     { front: '409', back: 'Other' },
   ]);
   expect(skippedCount).toBe(2);
+});
+
+test('spaces around a saved card do not make it another card', () => {
+  expect(read('409 | Conflict', [{ front: '  409', back: 'Conflict' }]).skippedCount).toBe(1);
 });

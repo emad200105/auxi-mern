@@ -69,7 +69,7 @@ export function flashcardRoutes() {
   });
 
   router.post('/cards/:id/undo', validateBody(undoSchema), async (req, res) => {
-    await undoRating(req.user, req.params.id, req.body.reviewCount);
+    await undoRating(req.user, req.params.id, req.body.ratingId);
     res.status(204).end();
   });
 

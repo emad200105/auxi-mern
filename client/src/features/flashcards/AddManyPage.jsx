@@ -11,6 +11,7 @@ import { TextLink } from '../../components/TextLink.jsx';
 import { api } from '../../lib/api.js';
 import { counted } from '../../lib/counted.js';
 import { useForm } from '../../lib/useForm.js';
+import { useIsOpen } from '../../lib/useIsOpen.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { explainMissing } from './missing.js';
 import { readCards } from './readCards.js';
@@ -71,6 +72,7 @@ function Preview({ cards, skippedCount, problems }) {
 function AddMany({ deck, existingCards, onFailed }) {
   const refresh = useRefreshFlashcards();
   const navigate = useNavigate();
+  const isOpen = useIsOpen();
   const textRef = useRef(null);
 
   const form = useForm({
@@ -83,10 +85,10 @@ function AddMany({ deck, existingCards, onFailed }) {
           body: { cards },
         }).catch(explainMissing('deck'));
         refresh();
-        navigate(`/flashcards/${deck.id}`, { state: { addedCount } });
+        if (isOpen()) navigate(`/flashcards/${deck.id}`, { state: { addedCount } });
       } catch (error) {
-        // Perhaps the cards did arrive and only the answer got lost. With the deck as it
-        // is now, those are skipped the next time.
+        // Perhaps the cards did arrive and only the answer got lost. The preview then
+        // shows that they will be skipped, as the server does too.
         await onFailed();
         // The button can be switched off by that, which would lose the focus.
         textRef.current?.focus();

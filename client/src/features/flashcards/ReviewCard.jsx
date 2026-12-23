@@ -27,9 +27,9 @@ export function ReviewCard({ card, startWithAnswer = false, onRated, onGone }) {
   const rate = useMutation({
     mutationKey: ratingKey,
     mutationFn: (choice) => api(`/cards/${card.id}/review`, { method: 'POST', body: { choice } }),
-    onSuccess: ({ reviewCount }, choice) => {
+    onSuccess: ({ ratingId }, choice) => {
       const { label } = choices.find((item) => item.choice === choice);
-      onRated({ card, label, reviewCount });
+      onRated({ card, label, ratingId });
     },
     onError: (error) => {
       if (!goneCodes.includes(error.code)) hasFailed.current = true;

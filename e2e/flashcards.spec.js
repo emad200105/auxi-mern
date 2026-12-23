@@ -162,6 +162,37 @@ test('a double click on Undo takes back one rating', async ({ page, baseURL }) =
   expect(dueCount).toBe(2);
 });
 
+test('a slow double tap changes only one thing', async ({ page, baseURL }) => {
+  await registerDirectly(page.request, baseURL);
+  const deck = await makeDeck(page, baseURL, 'HTTP', [
+    ['409?', 'Conflict'],
+    ['404?', 'Not found'],
+  ]);
+  // Slow enough for the answer of the first tap to arrive before the second.
+  const tapTwice = async (button) => {
+    const { x, y, width, height } = await button.boundingBox();
+    const place = [x + width / 2, y + height / 2];
+    await page.mouse.click(...place);
+    await page.waitForTimeout(200);
+    await page.mouse.click(...place);
+    await page.waitForTimeout(200);
+  };
+  const newCards = async () => (await savedCards(page, deck)).filter(({ isNew }) => isNew).length;
+  await page.goto('/flashcards/review');
+  await expect(page.getByText('409?')).toBeFocused();
+
+  for (const name of [/^Again/, /^Hard/, /^Good/, /^Easy/]) {
+    if (await page.getByRole('button', { name: 'Show answer' }).isVisible()) {
+      await tapTwice(page.getByRole('button', { name: 'Show answer' }));
+    }
+    expect(await newCards()).toBe(2);
+    await tapTwice(page.getByRole('button', { name }));
+    expect(await newCards()).toBe(1);
+    await tapTwice(page.getByRole('button', { name: 'Undo' }));
+    expect(await newCards()).toBe(2);
+  }
+});
+
 test('practice a deck with the keyboard, then the missed card', async ({ page, baseURL }) => {
   await registerDirectly(page.request, baseURL);
   const deck = await makeDeck(page, baseURL, 'HTTP', [

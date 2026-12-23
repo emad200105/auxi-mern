@@ -79,6 +79,20 @@ describe('The decks page', () => {
     expect(requests.find(({ method }) => method === 'POST').body).toEqual({ name: 'Web development' });
   });
 
+  test('leaving while a deck is made does not pull the person back', async () => {
+    let answer;
+    const { address } = open('/flashcards', {
+      'POST /api/decks': () => new Promise((resolve) => (answer = resolve)),
+    });
+    await userEvent.type(await screen.findByLabelText('Deck name'), 'HTTP{Enter}');
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    await heading('Settings');
+
+    await act(async () => answer(reply(201, { deck: { id: 'd1', name: 'HTTP' } })));
+
+    expect(address()).toBe('/settings');
+  });
+
   test('a failed load can be tried again', async () => {
     const { answers } = open('/flashcards', { 'GET /api/decks': offline });
     expect(await screen.findByRole('alert')).toHaveTextContent(unreachable);

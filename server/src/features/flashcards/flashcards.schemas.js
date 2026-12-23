@@ -34,9 +34,10 @@ export const manyCardsSchema = z.object({
     .refine((cards) => lengthOf(cards) <= 20_000, 'Add at most 20,000 characters at a time.'),
 });
 
-// Which rating to undo: the count that rating answered with.
+const ratingMessage = 'Say which rating to undo.';
+
 export const undoSchema = z.object({
-  reviewCount: z.int('Say which rating to undo.').positive('Say which rating to undo.'),
+  ratingId: z.string(ratingMessage).min(1, ratingMessage).max(100, ratingMessage),
 });
 
 export const reviewSchema = z.object({

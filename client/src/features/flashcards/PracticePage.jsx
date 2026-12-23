@@ -80,8 +80,13 @@ const newRound = (cards) => ({ cards: shuffled(cards), index: 0, missed: [] });
 
 function Practice({ deck, cards }) {
   // The cards as they were at the start, so a change elsewhere does not disturb a round.
-  const [allCards] = useState(cards);
+  const [allCards, setAllCards] = useState(cards);
   const [round, setRound] = useState(() => newRound(allCards));
+  // The deck was empty and has just got its first cards.
+  if (allCards.length === 0 && cards.length > 0) {
+    setAllCards(cards);
+    setRound(newRound(cards));
+  }
   if (allCards.length === 0) {
     return <StatusMessage kind="empty">This deck has no cards yet.</StatusMessage>;
   }

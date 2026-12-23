@@ -55,11 +55,17 @@ export function useReviews(deckId) {
     // A load that is still running does not know about the undo and would take the card
     // away again.
     await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData(queryKey, (current) => ({
-      cards: [card, ...(current?.cards ?? [])],
-      dueCount: (current?.dueCount ?? 0) + 1,
+    const current = queryClient.getQueryData(queryKey);
+    // The person left while the undo was running.
+    if (!current) return;
+    // A load that was just finished can have the card already.
+    const others = current.cards.filter(({ id }) => id !== card.id);
+    const isNew = others.length === current.cards.length;
+    queryClient.setQueryData(queryKey, {
+      cards: [card, ...others],
+      dueCount: current.dueCount + (isNew ? 1 : 0),
       againInSeconds: null,
-    }));
+    });
   }
   return { ...query, drop, putBack };
 }
