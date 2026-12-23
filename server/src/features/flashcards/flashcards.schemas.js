@@ -24,6 +24,16 @@ export const deckSchema = z.object({
 
 export const cardSchema = z.object({ front: side, back: side });
 
+const lengthOf = (cards) => cards.reduce((sum, { front, back }) => sum + front.length + back.length, 0);
+
+export const manyCardsSchema = z.object({
+  cards: z
+    .array(cardSchema, 'Add at least one card.')
+    .min(1, 'Add at least one card.')
+    .max(100, 'Add at most 100 cards at a time.')
+    .refine((cards) => lengthOf(cards) <= 20_000, 'Add at most 20,000 characters at a time.'),
+});
+
 // Which rating to undo: the count that rating answered with.
 export const undoSchema = z.object({
   reviewCount: z.int('Say which rating to undo.').positive('Say which rating to undo.'),

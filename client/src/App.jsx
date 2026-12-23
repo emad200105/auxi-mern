@@ -5,6 +5,7 @@ import { LoginPage } from './features/accounts/LoginPage.jsx';
 import { RegisterPage } from './features/accounts/RegisterPage.jsx';
 import { RequireAccount } from './features/accounts/RequireAccount.jsx';
 import { SettingsPage } from './features/accounts/SettingsPage.jsx';
+import { AddManyPage } from './features/flashcards/AddManyPage.jsx';
 import { DeckPage } from './features/flashcards/DeckPage.jsx';
 import { DecksPage } from './features/flashcards/DecksPage.jsx';
 import { PracticePage } from './features/flashcards/PracticePage.jsx';
@@ -27,6 +28,7 @@ export function App() {
           <Route path="/flashcards" element={<DecksPage />} />
           <Route path="/flashcards/review" element={<ReviewPage />} />
           <Route path="/flashcards/:deckId/review" element={<ReviewPage />} />
+          <Route path="/flashcards/:deckId/add" element={<AddManyPage />} />
           <Route path="/flashcards/:deckId/practice" element={<PracticePage />} />
           <Route path="/flashcards/:deckId" element={<DeckPage />} />
           <Route path="/settings" element={<SettingsPage />} />

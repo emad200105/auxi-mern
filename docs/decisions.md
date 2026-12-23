@@ -59,6 +59,11 @@ makes it.
 | A practice score is not saved | It is for the person, right now | No history of scores |
 | Editing a card keeps its schedule | Fixing a typo should not reset months of reviews | A card changed into a new question keeps its old wait |
 | Decks and cards are found by id, so two decks may share a name | The original used names, and mixed things up | |
+| Many cards can be pasted at once, one per line, with a preview first | Typing them one by one is slow | Cards with several lines need the normal form |
+| A line is split at a Tab, or else at the first `\|` with a space on each side | A Tab is what a spreadsheet pastes, and code such as `a \|\| b` stays whole | `409\|Conflict` without spaces is reported as a problem |
+| All pasted cards are saved, or none | Nobody has to find out which half arrived | One bad line holds up the rest, so the preview says which |
+| Pasted cards that are already in the deck are skipped | Pasting twice, or trying again after a lost connection, adds nothing double | Two cards that are meant to be the same need the normal form |
+| At most 100 cards and 20,000 characters at a time | It keeps requests small | Long lists go in parts |
 | Text only, up to 1,000 characters a side, with line breaks kept | Short cards work best, and code stays readable | No pictures or formatting on cards |
 | The next card appears only once the rating is saved | A lost connection can never lose a review | A short wait on a slow connection. If only the server's answer is lost, the first choice stays, whatever is pressed next |
 | "Show answer" is inside the card, the four choices below it | A double click could otherwise choose something before the answer is read | |

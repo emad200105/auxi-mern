@@ -86,32 +86,40 @@ export async function renameDeck(user, deckId, { name }) {
 }
 
 export async function deleteDeck(user, deckId) {
-  // The deck goes first: see addCard.
+  // The deck goes first: see saveCards.
   const deck = found(await Deck.findOneAndDelete({ _id: deckId, owner: user._id }));
   await Card.deleteMany({ owner: user._id, deck: deck._id });
 }
 
-export async function addCard(user, deckId, { front, back }) {
+// Saves all of the cards or none. Each is { front, back }.
+async function saveCards(user, deckId, cards) {
   const owner = user._id;
   const deck = found(await Deck.findOne({ _id: deckId, owner }));
-  if ((await Card.countDocuments({ owner })) >= maxCards) {
+  if ((await Card.countDocuments({ owner })) + cards.length > maxCards) {
     const message = `You can have up to ${maxCards.toLocaleString('en')} cards.`;
     throw new AppError(400, 'too_many_cards', message);
   }
-  const moment = momentFor(user);
-  const card = await Card.create({
-    owner,
-    deck: deck._id,
-    front,
-    back,
-    ...newSchedule(moment.today),
-  });
-  // The deck may have been deleted meanwhile, after its cards were.
-  if (!(await Deck.exists({ _id: deck._id, owner }))) {
-    await Card.deleteOne({ _id: card._id, owner });
-    found(null);
+  const schedule = newSchedule(momentFor(user).today);
+  // They get their ids here, so that a failure can take back exactly these cards.
+  const newCards = cards.map((card) => new Card({ ...card, owner, deck: deck._id, ...schedule }));
+  try {
+    await Card.insertMany(newCards);
+    // The deck may have been deleted meanwhile, after its cards were.
+    found(await Deck.exists({ _id: deck._id, owner }));
+  } catch (error) {
+    await Card.deleteMany({ _id: { $in: newCards.map(({ _id }) => _id) }, owner });
+    throw error;
   }
-  return toCard(card, moment);
+  return newCards;
+}
+
+export async function addCard(user, deckId, card) {
+  const [saved] = await saveCards(user, deckId, [card]);
+  return toCard(saved, momentFor(user));
+}
+
+export async function addManyCards(user, deckId, cards) {
+  return { addedCount: (await saveCards(user, deckId, cards)).length };
 }
 
 export async function editCard(user, cardId, { front, back }) {

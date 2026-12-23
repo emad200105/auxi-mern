@@ -41,6 +41,7 @@ const routesWithIds = (deckId, cardId) => [
   ['patch', `/api/decks/${deckId}`, { name: 'Taken over' }],
   ['delete', `/api/decks/${deckId}`],
   ['post', `/api/decks/${deckId}/cards`, { front: 'Front', back: 'Back' }],
+  ['post', `/api/decks/${deckId}/cards/many`, { cards: [{ front: 'Front', back: 'Back' }] }],
   ['patch', `/api/cards/${cardId}`, { front: 'Front', back: 'Back' }],
   ['delete', `/api/cards/${cardId}`],
 ];
@@ -157,6 +158,15 @@ describe('decks', () => {
   });
 });
 
+// The deck goes after the request has seen it, and before the cards are saved.
+function deleteBeforeSaving(deck) {
+  const insertMany = Card.insertMany.bind(Card);
+  vi.spyOn(Card, 'insertMany').mockImplementationOnce(async (cards) => {
+    await ann.agent.delete(`/api/decks/${deck.id}`).expect(204);
+    return insertMany(cards);
+  });
+}
+
 describe('cards', () => {
   test('are new and due immediately, newest first', async () => {
     const deck = await addDeck(ann);
@@ -245,12 +255,7 @@ describe('cards', () => {
 
   test('one added while its deck is being deleted is not left behind', async () => {
     const deck = await addDeck(ann);
-    const create = Card.create.bind(Card);
-    // The deck goes after the request has seen it, and before the card is saved.
-    vi.spyOn(Card, 'create').mockImplementationOnce(async (card) => {
-      await ann.agent.delete(`/api/decks/${deck.id}`).expect(204);
-      return create(card);
-    });
+    deleteBeforeSaving(deck);
 
     const res = await ann.agent
       .post(`/api/decks/${deck.id}/cards`)
@@ -280,6 +285,87 @@ describe('cards', () => {
       code: 'too_many_cards',
       message: 'You can have up to 5,000 cards.',
     });
+  });
+});
+
+describe('many cards at once', () => {
+  const some = (count, change = {}) =>
+    Array.from({ length: count }, (_, index) => ({ front: `Q${index}`, back: 'Back', ...change }));
+  const addMany = (deck, cards) => ann.agent.post(`/api/decks/${deck.id}/cards/many`).send({ cards });
+
+  test('are all added, due now, and reviewed in the order they were sent', async () => {
+    const deck = await addDeck(ann);
+
+    const res = await addMany(deck, some(12)).expect(201);
+
+    expect(res.body).toEqual({ addedCount: 12 });
+    const { cards } = (await ann.agent.get('/api/reviews').expect(200)).body;
+    expect(cards.map(({ front }) => front)).toEqual(some(12).map(({ front }) => front));
+  });
+
+  test('one bad card means none are saved', async () => {
+    const deck = await addDeck(ann);
+
+    const res = await addMany(deck, [...some(3), { front: 'Q', back: ' ' }]);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields['cards.3.back']).toBe('Write something here.');
+    expect(await Card.countDocuments()).toBe(0);
+  });
+
+  test.each([
+    ['none', []],
+    ['101', some(101)],
+    ['more than 20,000 characters', some(21, { back: 'a'.repeat(1000) })],
+    ['something else', 'Q | A'],
+  ])('refuses %s', async (_, cards) => {
+    const res = await addMany(await addDeck(ann), cards);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields.cards).toMatch(/^(Add at least one card|Add at most)/);
+    expect(await Card.countDocuments()).toBe(0);
+  });
+
+  test('takes 100 cards, and 20,000 characters in any script', async () => {
+    const deck = await addDeck(ann);
+
+    await addMany(deck, some(100, { front: 'ক'.repeat(100), back: 'খ'.repeat(100) })).expect(201);
+  });
+
+  test('refuses what would pass 5,000', async () => {
+    const deck = await addDeck(ann);
+    const card = { owner: ann.account.id, deck: deck.id, front: 'Q', back: 'A', dueDay: '2026-12-23' };
+    await Card.insertMany(Array.from({ length: 4950 }, () => card));
+
+    const res = await addMany(deck, some(51));
+
+    expect(res.body.error.code).toBe('too_many_cards');
+    expect(await Card.countDocuments()).toBe(4950);
+    await addMany(deck, some(50)).expect(201);
+  });
+
+  test('a failure halfway leaves nothing behind', async () => {
+    const deck = await addDeck(ann);
+    const before = await addCard(ann, deck);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const insertMany = Card.insertMany.bind(Card);
+    vi.spyOn(Card, 'insertMany').mockImplementationOnce(async (cards) => {
+      await insertMany(cards.slice(0, 2));
+      throw new Error('database trouble');
+    });
+
+    await addMany(deck, some(5)).expect(500);
+
+    expect((await Card.find()).map(({ id }) => id)).toEqual([before.id]);
+  });
+
+  test('a deck deleted meanwhile leaves nothing behind', async () => {
+    const deck = await addDeck(ann);
+    deleteBeforeSaving(deck);
+
+    await addMany(deck, some(3)).expect(404);
+
+    expect(await Card.countDocuments()).toBe(0);
   });
 });
 

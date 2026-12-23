@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { Button, ButtonLink } from '../../components/Button.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.jsx';
 import { Dialog } from '../../components/Dialog.jsx';
@@ -20,6 +20,8 @@ import { useDeck, useRefreshFlashcards } from './useFlashcards.js';
 function Deck({ deck, cards }) {
   const refresh = useRefreshFlashcards();
   const navigate = useNavigate();
+  // Set by the page that adds many cards.
+  const addedCount = useLocation().state?.addedCount;
   // Which dialog is open: 'rename', 'delete' or none.
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
@@ -54,10 +56,15 @@ function Deck({ deck, cards }) {
         </div>
       </header>
 
+      {addedCount && (
+        <StatusMessage kind="success">{`${counted(addedCount, 'card')} added.`}</StatusMessage>
+      )}
+
       <div className="flex flex-wrap items-start gap-5.5">
         <div className="min-w-0 flex-[1_1_20rem]">
           <Panel title="Add a card">
             <CardForm deckId={deck.id} />
+            <TextLink to={`/flashcards/${deck.id}/add`}>Add many at once</TextLink>
           </Panel>
         </div>
         <div className="min-w-0 flex-[2_1_24rem]">

@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { requireUser } from '../../shared/requireUser.js';
 import { validateBody } from '../../shared/validate.js';
-import { cardSchema, deckSchema, reviewSchema, undoSchema } from './flashcards.schemas.js';
+import { cardSchema, deckSchema, manyCardsSchema, reviewSchema, undoSchema } from './flashcards.schemas.js';
 import {
   addCard,
+  addManyCards,
   addDeck,
   deleteCard,
   deleteDeck,
@@ -43,6 +44,10 @@ export function flashcardRoutes() {
 
   router.post('/decks/:id/cards', validateBody(cardSchema), async (req, res) => {
     res.status(201).json({ card: await addCard(req.user, req.params.id, req.body) });
+  });
+
+  router.post('/decks/:id/cards/many', validateBody(manyCardsSchema), async (req, res) => {
+    res.status(201).json(await addManyCards(req.user, req.params.id, req.body.cards));
   });
 
   router.patch('/cards/:id', validateBody(cardSchema), async (req, res) => {
