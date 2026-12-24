@@ -11,6 +11,8 @@ jobs:
   checks:
     name: Lint, unit tests and build
     runs-on: ubuntu-latest
+    # Both take about three minutes. Without this, a stuck download would hang for hours.
+    timeout-minutes: 15
     services:
       mongo:
         image: mongo:8
@@ -34,6 +36,7 @@ jobs:
   browser:
     name: Browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       mongo:
         image: mongo:8
@@ -51,6 +54,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 5
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
