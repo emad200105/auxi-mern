@@ -215,6 +215,8 @@ makes it.
 | Render, MongoDB Atlas and Cloudinary, all on free plans | A portfolio project should cost nothing | Render sleeps after 15 minutes without visitors, and the first page then takes about a minute |
 | One server for the website, the API and the live chat | One address needs no rules for other websites, and the login cookie stays simple | They cannot grow separately |
 | Pictures go to Cloudinary when it is set up, otherwise into a folder | Render's free plan forgets files. At home a folder is easier | Two ways to test |
+| Node 22 is fixed for Render | All tests run on it | Moving to a newer one is a change by hand |
+| Browsers keep the built scripts and styles for a year | Their names change with their content, so a visit after the first is fast | |
 | Two short requests to Cloudinary, without its library | Only saving and removing are needed | |
 
 ## Home
@@ -228,6 +230,7 @@ makes it.
 
 | Choice | Why | What it costs |
 | --- | --- | --- |
+| A website test fails if anything writes an error to the console | React and the libraries only warn there, where nobody looks | A test that expects such an error has to say so |
 | Folders by feature on both sides | Everything about notes sits together | |
 | Routes handle the request, services hold the rules | The rules can be read and tested in one place | One more file per feature |
 | Server tests live in `server/test/` | One obvious place, away from the running code | They are not next to what they test |

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 import { useAccount } from '../accounts/useAccount.js';
 
@@ -40,7 +40,8 @@ export function useOutbox(personId) {
   const queryKey = ['outbox', account.id, personId];
   const { data: waiting } = useQuery({
     queryKey,
-    enabled: false,
+    // It never comes from the server.
+    queryFn: skipToken,
     initialData: [],
     staleTime: Infinity,
     gcTime: Infinity,

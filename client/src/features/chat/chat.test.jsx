@@ -12,7 +12,7 @@ const message = (id, changes) => ({
   isOwn: false,
   isDeleted: false,
   isRead: true,
-  createdAt: '2020-01-05T10:00:00.000Z',
+  createdAt: '2020-01-05T10:00:00',
   ...changes,
 });
 const button = (name) => screen.getByRole('button', { name });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import mongoose from 'mongoose';
@@ -20,6 +20,8 @@ beforeAll(async () => {
   clientDir = await mkdtemp(path.join(tmpdir(), 'auxi-client-'));
   await writeFile(path.join(clientDir, 'index.html'), '<h1>Auxi</h1>');
   await writeFile(path.join(clientDir, 'app.js'), 'console.log("app");');
+  await mkdir(path.join(clientDir, 'assets'));
+  await writeFile(path.join(clientDir, 'assets', 'index-abc.js'), '1;');
 
   const url = new URL(mongoUrl);
   url.pathname = `auxi-test-website-${randomUUID().slice(0, 8)}`;
@@ -39,6 +41,14 @@ test('production serves the built files', async () => {
   const res = await request(productionApp).get('/app.js');
   expect(res.status).toBe(200);
   expect(res.text).toContain('console.log');
+});
+
+test('built files may be kept by the browser, and a missing one is not found', async () => {
+  const res = await request(productionApp).get('/assets/index-abc.js').expect(200);
+  expect(res.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+  await request(productionApp).get('/assets/index-old.js').expect(404);
+  // The page itself is always asked for again, so a new version shows at once.
+  expect((await request(productionApp).get('/')).get('Cache-Control')).toBe('public, max-age=0');
 });
 
 test.each(['/', '/settings', '/some/deep/page'])('production answers %s with the website', async (url) => {

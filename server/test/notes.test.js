@@ -108,6 +108,7 @@ describe('notes', () => {
     expect(await titles(ann, '?search=graph')).toEqual(['Graph Theory']);
     expect(await titles(ann, `?search=${encodeURIComponent('(a+b)')}`)).toEqual(['Costs']);
     expect(await titles(ann, '?search=.*')).toEqual([]);
+    expect(await titles(ann, '?search=gra%00ph')).toEqual(['Graph Theory']);
     expect(await titles(ann, '?search[$ne]=x')).toHaveLength(2);
   });
 

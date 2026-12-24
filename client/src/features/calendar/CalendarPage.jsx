@@ -23,7 +23,7 @@ function DayButton({ day, events, isToday, isSelected, isOtherMonth, onSelect })
       aria-pressed={isSelected}
       aria-current={isToday ? 'date' : undefined}
       onClick={onSelect}
-      className={`flex min-h-13 w-full min-w-0 flex-col gap-1 rounded-desk border-2 p-1.5 text-left desk:min-h-24 ${
+      className={`flex min-h-13 w-full min-w-0 flex-col gap-1 rounded-desk border-2 p-1 text-left desk:p-1.5 desk:min-h-24 ${
         isSelected ? 'border-ink bg-yellow' : 'border-transparent hover:bg-grey'
       }`}
     >

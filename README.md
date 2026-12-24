@@ -67,8 +67,8 @@ changes when cards come back.
 
 Every card starts with an ease of 2.5. Again and Hard lower it, down to 1.3 at the least,
 and Easy raises it. Unless you press Again, each wait is at least a day longer than the one
-before, up to a year. This is a simpler version of the well-known SM-2 method. The rules are in one
-small file,
+before, up to a year. This is a simpler version of the well-known SM-2 method. The rules
+are in one small file,
 [`schedule.js`](server/src/features/flashcards/schedule.js), and the reasons are in the
 [design decisions](docs/decisions.md#flashcards).
 

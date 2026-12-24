@@ -9,8 +9,11 @@ export function PersonLine({ person, children }) {
       className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-desk p-1 no-underline hover:bg-grey"
     >
       <Avatar name={person.name} pictureUrl={person.pictureUrl} />
-      <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{person.name}</span>
-      {children}
+      {/* What comes after the name goes below it where there is no room for both. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <span className="font-semibold wrap-anywhere">{person.name}</span>
+        {children}
+      </span>
     </Link>
   );
 }

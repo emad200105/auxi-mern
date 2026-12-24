@@ -18,7 +18,8 @@ export function containing(words) {
 
 // What was typed in ?search=, or '' if there is nothing to use.
 export function readSearch(value) {
-  return typeof value === 'string' ? value.trim().slice(0, 100) : '';
+  // The database cannot search for the null character.
+  return typeof value === 'string' ? value.replaceAll('\0', '').trim().slice(0, 100) : '';
 }
 
 // How many items to pass over, from ?skip=.

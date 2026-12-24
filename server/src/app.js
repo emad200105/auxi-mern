@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
@@ -83,6 +84,10 @@ export function createApp({
   app.use('/uploads', uploads, notFound);
 
   if (config.isProduction) {
+    // The build puts a hash into the names of these files, so they never change either. An
+    // old page can ask for one that is gone, and must not get the website's page for it.
+    const assets = path.join(clientDir, 'assets');
+    app.use('/assets', express.static(assets, { immutable: true, maxAge: '1y' }), notFound);
     app.use(express.static(clientDir));
     // The website handles its own addresses, so they all get the same page.
     app.get('/{*path}', (req, res) => res.sendFile('index.html', { root: clientDir }));

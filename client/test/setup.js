@@ -1,8 +1,15 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
-afterEach(cleanup);
+// React and the libraries only say that something is wrong in the console, where nobody
+// would see it.
+const problems = [];
+console.error = (...parts) => problems.push(parts.join(' '));
+afterEach(() => {
+  cleanup();
+  expect(problems.splice(0)).toEqual([]);
+});
 
 vi.mock('../src/lib/socket.js', () => import('./fakeSocket.js'));
 
