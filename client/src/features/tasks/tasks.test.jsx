@@ -100,3 +100,9 @@ test('the focus stays near a task that was ticked off or deleted', async () => {
   await waitFor(() => expect(screen.getByRole('region', { name: /Do first/ })).toContainElement(document.activeElement));
   expect(document.body).not.toHaveFocus();
 });
+
+test('the name of the app in the menu leads to Home', async () => {
+  await openTasks();
+  await userEvent.click(screen.getByRole('link', { name: 'Auxi' }));
+  expect(await screen.findByRole('heading', { name: 'Hello, Sam' })).toBeInTheDocument();
+});

@@ -65,7 +65,12 @@ export function AppShell({ account, children }) {
 
       {/* One menu: a bar along the bottom of phones, a column on wider screens. */}
       <div className="sticky z-10 max-desk:bottom-0 max-desk:order-last max-desk:border-t-2 max-desk:border-ink max-desk:bg-white max-desk:pt-1.5 max-desk:pr-[max(0.75rem,env(safe-area-inset-right))] max-desk:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-desk:pl-[max(0.75rem,env(safe-area-inset-left))] desk:top-0 desk:flex desk:h-dvh desk:w-[calc(220px+env(safe-area-inset-left))] desk:shrink-0 desk:flex-col desk:overflow-y-auto desk:bg-yellow desk:py-6.5 desk:pr-4 desk:pl-[calc(1rem+env(safe-area-inset-left))]">
-        <p className="px-3.5 pb-5 text-[28px] font-extrabold max-desk:hidden">Auxi</p>
+        <Link
+          to="/"
+          className="mb-3 flex min-h-11 w-fit items-center rounded-desk px-3.5 text-[28px] leading-none font-extrabold no-underline hover:bg-ink/10 max-desk:hidden"
+        >
+          Auxi
+        </Link>
         <nav aria-label="Main">
           <ul className="flex gap-1.5 desk:flex-col desk:gap-1">
             {navigation.map((item) => (
