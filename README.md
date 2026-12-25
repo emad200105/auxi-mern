@@ -4,6 +4,10 @@ Auxi is a study app: one calm place for your studies. Flashcards that come back 
 you would forget them, notes, tasks, a calendar and a focus timer, and the people you study
 with.
 
+**[Try the live demo](https://auxi-mern.onrender.com/)**: press "Try the demo", no account
+needed. It runs on a free server that sleeps when nobody visits, so the first page can take
+about a minute.
+
 It is my first project, rebuilt. The original was a desktop app in JavaFX with a MySQL
 database, and it is still on the
 [`java-original` branch](https://github.com/emad200105/auxi-mern/tree/java-original). This
