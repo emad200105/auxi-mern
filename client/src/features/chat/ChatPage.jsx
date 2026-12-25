@@ -9,7 +9,8 @@ import { Conversation } from './Conversation.jsx';
 import { useChat } from './useChats.js';
 
 // The list, and the conversation beside it.
-const columns = 'grid items-start gap-5.5 desk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]';
+const columns =
+  'grid grid-cols-[minmax(0,1fr)] items-start gap-5.5 desk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]';
 const conversationHeight = 'h-[calc(100dvh-9rem-var(--banner))] min-h-80';
 
 export function ChatsPage() {
