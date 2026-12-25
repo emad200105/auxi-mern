@@ -5,7 +5,7 @@ import { Dialog } from '../../components/Dialog.jsx';
 import { counted } from '../../lib/counted.js';
 import { Byline, ChangeButtons } from './Written.jsx';
 
-function PostPicture({ post }) {
+function PostPicture({ post, isLarge }) {
   const [isOpen, setIsOpen] = useState(false);
   const alt = `Picture by ${post.author.name}`;
   return (
@@ -20,7 +20,7 @@ function PostPicture({ post }) {
           src={post.pictureUrl}
           alt={alt}
           loading="lazy"
-          className="max-h-96 max-w-full rounded-desk border-2 border-ink"
+          className={`${isLarge ? 'max-h-[70dvh]' : 'max-h-96'} max-w-full rounded-desk border-2 border-ink`}
         />
       </button>
       {isOpen && (
@@ -53,7 +53,7 @@ export function PostCard({ post, isOpen, onDeleted }) {
         )}
       </div>
       {post.text && <p className="text-lg wrap-anywhere whitespace-pre-wrap">{post.text}</p>}
-      {post.pictureUrl && <PostPicture post={post} />}
+      {post.pictureUrl && <PostPicture post={post} isLarge={isOpen} />}
       {!isOpen && (
         <Link
           to={`/feed/${post.id}`}

@@ -12,6 +12,8 @@ import { useFlash } from '../../lib/useFlash.js';
 import { useForm } from '../../lib/useForm.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { useRefresh } from '../../lib/useRefresh.js';
+import { Columns } from '../../layout/Columns.jsx';
+import { EventsPanel, RankingPanel } from '../home/HomePanels.jsx';
 import { PostCard } from './PostCard.jsx';
 import { usePosts } from './useFeed.js';
 
@@ -60,24 +62,34 @@ export function FeedPage() {
   const flash = useFlash();
   const query = usePosts();
   return (
-    <div className="flex max-w-170 flex-col gap-5.5">
+    <>
       <PageHeading>Feed</PageHeading>
       {flash && <StatusMessage kind="success">{flash}</StatusMessage>}
-      <NewPost />
-      <Loaded query={query} loading="Getting the posts">
-        {({ pages }) => {
-          const posts = pages.flatMap((page) => page.posts);
-          if (posts.length === 0) {
-            return <StatusMessage kind="empty">Nobody has posted yet. Be the first.</StatusMessage>;
-          }
-          return posts.map((post) => <PostCard key={post.id} post={post} />);
-        }}
-      </Loaded>
-      {query.hasNextPage && (
-        <Button variant="plain" busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
-          Show older posts
-        </Button>
-      )}
-    </div>
+      <Columns
+        isExtra
+        side={
+          <>
+            <RankingPanel />
+            <EventsPanel />
+          </>
+        }
+      >
+        <NewPost />
+        <Loaded query={query} loading="Getting the posts">
+          {({ pages }) => {
+            const posts = pages.flatMap((page) => page.posts);
+            if (posts.length === 0) {
+              return <StatusMessage kind="empty">Nobody has posted yet. Be the first.</StatusMessage>;
+            }
+            return posts.map((post) => <PostCard key={post.id} post={post} />);
+          }}
+        </Loaded>
+        {query.hasNextPage && (
+          <Button variant="plain" busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+            Show older posts
+          </Button>
+        )}
+      </Columns>
+    </>
   );
 }

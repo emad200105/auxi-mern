@@ -7,8 +7,10 @@ import { Field } from '../../components/Field.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { Loaded } from '../../components/Loaded.jsx';
 import { PageHeading } from '../../components/PageHeading.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { TextLink } from '../../components/TextLink.jsx';
+import { Columns } from '../../layout/Columns.jsx';
 import { api } from '../../lib/api.js';
 import { explainMissing, ignoreMissing } from '../../lib/missing.js';
 import { useDraft } from '../../lib/useDraft.js';
@@ -67,39 +69,46 @@ function NoteForm({ note }) {
   useEffect(() => keep(isChanged ? form.values : null));
 
   return (
-    <form {...form.formProps} className="flex max-w-200 flex-col gap-5">
+    <form {...form.formProps} className="flex flex-col gap-5">
       {draft && isChanged && (
         <StatusMessage kind="notice">Your unsaved changes are back.</StatusMessage>
       )}
       {flash && !isChanged && !form.result && (
         <StatusMessage kind="success">{flash}</StatusMessage>
       )}
-      <Field
-        {...form.fieldProps('title')}
-        value={shown('title')}
-        label="Title"
-        autoComplete="off"
-        readOnly={form.busy}
-      />
-      <Field
-        {...form.fieldProps('text')}
-        value={shown('text')}
-        label="Note"
-        as="textarea"
-        rows={16}
-        readOnly={form.busy}
-      />
-      <Checkbox
-        {...form.checkProps('shared')}
-        checked={shown('shared')}
-        disabled={form.busy}
-        label="Share with followers"
-        hint="Anyone can follow you, so treat a shared note as public."
-      />
-      <FormResult result={form.result} />
-      <Button type="submit" busy={form.busy}>
-        Save note
-      </Button>
+      <Columns
+        side={
+          <Panel title="Share and save">
+            <Checkbox
+              {...form.checkProps('shared')}
+              checked={shown('shared')}
+              disabled={form.busy}
+              label="Share with followers"
+              hint="Anyone can follow you, so treat a shared note as public."
+            />
+            <FormResult result={form.result} />
+            <Button type="submit" busy={form.busy}>
+              Save note
+            </Button>
+          </Panel>
+        }
+      >
+        <Field
+          {...form.fieldProps('title')}
+          value={shown('title')}
+          label="Title"
+          autoComplete="off"
+          readOnly={form.busy}
+        />
+        <Field
+          {...form.fieldProps('text')}
+          value={shown('text')}
+          label="Note"
+          as="textarea"
+          rows={16}
+          readOnly={form.busy}
+        />
+      </Columns>
     </form>
   );
 }

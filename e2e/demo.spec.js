@@ -49,3 +49,18 @@ test('every page of a filled demo fits at 360px and has no accessibility problem
     await hasNoSeriousAccessibilityProblems(page, address);
   }
 });
+
+test('a wide screen has something beside the feed, a narrow one does not', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 950 });
+  await openDemo(page);
+  await page.goto('/feed');
+  const beside = page.getByRole('region', { name: 'People you follow' });
+  await expect(beside).toBeInViewport();
+  // The whole width is used.
+  const [box, main] = await Promise.all([beside.boundingBox(), page.locator('main').boundingBox()]);
+  expect(main.x + main.width - (box.x + box.width)).toBeLessThan(60);
+  const picture = page.getByRole('img', { name: 'Picture by Omar Haddad' });
+  expect((await picture.boundingBox()).width).toBeGreaterThan(400);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(beside).toBeHidden();
+});

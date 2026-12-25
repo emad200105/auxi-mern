@@ -9,10 +9,12 @@ import { PageHeading } from '../../components/PageHeading.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { TextLink } from '../../components/TextLink.jsx';
+import { Columns } from '../../layout/Columns.jsx';
 import { api } from '../../lib/api.js';
 import { counted } from '../../lib/counted.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { useRefresh } from '../../lib/useRefresh.js';
+import { PersonLine } from './PersonLine.jsx';
 import { useRefreshSocial } from './useRefreshSocial.js';
 import { useNoteOf, useNotesOf, usePerson } from './usePeople.js';
 
@@ -100,11 +102,9 @@ function Person({ person }) {
         )}
       </section>
       {follow.error && <StatusMessage kind="error">{follow.error.message}</StatusMessage>}
-      <div className="max-w-200">
-        <Panel title={person.isSelf ? 'What your followers can read' : 'Shared notes'}>
-          <SharedNotes person={person} />
-        </Panel>
-      </div>
+      <Panel title={person.isSelf ? 'What your followers can read' : 'Shared notes'}>
+        <SharedNotes person={person} />
+      </Panel>
       {isBlocking && (
         <ConfirmDialog
           title={`Block ${person.name}?`}
@@ -147,6 +147,31 @@ export function PersonPage() {
   );
 }
 
+// Who wrote the note, and what else they share.
+function MoreBy({ personId, noteId }) {
+  const person = usePerson(personId).data;
+  const notes = useNotesOf(personId, true).data?.pages.flatMap((page) => page.notes) ?? [];
+  const others = notes.filter(({ id }) => id !== noteId).slice(0, 5);
+  if (!person) return null;
+  return (
+    <Panel title="Written by">
+      <PersonLine person={person} />
+      {others.length > 0 && (
+        <>
+          <h3 className="font-semibold">Also shared</h3>
+          <ul className="flex flex-col">
+            {others.map(({ id, title }) => (
+              <li key={id}>
+                <TextLink to={`/people/${personId}/notes/${id}`}>{title}</TextLink>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 export function SharedNotePage() {
   const { personId, noteId } = useParams();
   const query = useNoteOf(personId, noteId);
@@ -162,10 +187,14 @@ export function SharedNotePage() {
       ) : (
         <Loaded query={query} loading="Getting the note">
           {(note) => (
-            <article className="flex max-w-200 flex-col gap-5">
-              <PageHeading>{note.title}</PageHeading>
-              <p className="text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap">{note.text}</p>
-            </article>
+            <Columns side={<MoreBy personId={personId} noteId={noteId} />}>
+              <article className="flex flex-col gap-5 rounded-desk border-2 border-ink p-4 desk:p-7">
+                <PageHeading>{note.title}</PageHeading>
+                <p className="max-w-[75ch] text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                  {note.text}
+                </p>
+              </article>
+            </Columns>
           )}
         </Loaded>
       )}

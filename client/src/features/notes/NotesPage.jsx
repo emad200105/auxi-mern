@@ -45,17 +45,15 @@ export function NotesPage() {
         <ButtonLink to="/notes/new">New note</ButtonLink>
       </header>
       {flash && <StatusMessage kind="success">{flash}</StatusMessage>}
-      <div className="max-w-120">
-        <Field
-          label="Search"
-          name="search"
-          type="search"
-          autoComplete="off"
-          maxLength={100}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      </div>
+      <Field
+        label="Search"
+        name="search"
+        type="search"
+        autoComplete="off"
+        maxLength={100}
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+      />
       <Loaded query={query} loading="Getting your notes">
         {({ pages }) => {
           const list = pages.flatMap((page) => page.notes);
@@ -71,7 +69,7 @@ export function NotesPage() {
           return (
             <ul
               aria-label="Notes"
-              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4"
+              className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-4"
             >
               {list.map((note) => (
                 <NoteLink key={note.id} note={note} />

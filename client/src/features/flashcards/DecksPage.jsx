@@ -3,6 +3,7 @@ import { ButtonLink } from '../../components/Button.jsx';
 import { Loaded } from '../../components/Loaded.jsx';
 import { PageHeading } from '../../components/PageHeading.jsx';
 import { Panel } from '../../components/Panel.jsx';
+import { Columns } from '../../layout/Columns.jsx';
 import { counted } from '../../lib/counted.js';
 import { usePageTitle } from '../../lib/usePageTitle.js';
 import { DeckForm } from './DeckForm.jsx';
@@ -47,31 +48,32 @@ export function DecksPage() {
       </header>
 
       <Loaded query={decks} loading="Getting your decks">
-        {(list) => (
-          <>
-            {list.length > 0 && (
+        {(list) => {
+          const form = (
+            <Panel title={list.length > 0 ? 'New deck' : 'Make your first deck'}>
+              {list.length === 0 && (
+                <p>
+                  A deck holds cards with a question on the front and the answer on the back.
+                  Auxi shows each card again just before you would forget it.
+                </p>
+              )}
+              <DeckForm onSaved={(deck) => navigate(`/flashcards/${deck.id}`)} />
+            </Panel>
+          );
+          if (list.length === 0) return form;
+          return (
+            <Columns side={form}>
               <ul
                 aria-label="Decks"
-                className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4"
+                className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4"
               >
                 {list.map((deck) => (
                   <DeckLink key={deck.id} deck={deck} />
                 ))}
               </ul>
-            )}
-            <div className="max-w-120">
-              <Panel title={list.length > 0 ? 'New deck' : 'Make your first deck'}>
-                {list.length === 0 && (
-                  <p>
-                    A deck holds cards with a question on the front and the answer on the back.
-                    Auxi shows each card again just before you would forget it.
-                  </p>
-                )}
-                <DeckForm onSaved={(deck) => navigate(`/flashcards/${deck.id}`)} />
-              </Panel>
-            </div>
-          </>
-        )}
+            </Columns>
+          );
+        }}
       </Loaded>
     </>
   );

@@ -20,6 +20,8 @@
   /* One switch: bottom bar below it, side menu from it. */
   --breakpoint-*: initial;
   --breakpoint-desk: 900px;
+  /* Room for a second column beside the page. */
+  --breakpoint-wide: 1200px;
 }
 
 @layer base {

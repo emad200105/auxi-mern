@@ -4,8 +4,10 @@ import { Field } from '../../components/Field.jsx';
 import { FormResult } from '../../components/FormResult.jsx';
 import { Loaded } from '../../components/Loaded.jsx';
 import { PageHeading } from '../../components/PageHeading.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import { StatusMessage } from '../../components/StatusMessage.jsx';
 import { TextLink } from '../../components/TextLink.jsx';
+import { Columns } from '../../layout/Columns.jsx';
 import { api } from '../../lib/api.js';
 import { explainMissing } from '../../lib/missing.js';
 import { useForm } from '../../lib/useForm.js';
@@ -91,7 +93,7 @@ export function PostPage() {
   const refresh = useRefresh('posts');
 
   return (
-    <div className="flex max-w-170 flex-col gap-5.5">
+    <>
       <div className="-mb-4">
         <TextLink to="/feed">All posts</TextLink>
       </div>
@@ -101,7 +103,14 @@ export function PostPage() {
       ) : (
         <Loaded query={query} loading="Getting the post">
           {(post) => (
-            <>
+            <Columns
+              side={
+                <Panel title="Comments">
+                  <Comments postId={post.id} />
+                  <CommentForm postId={post.id} />
+                </Panel>
+              }
+            >
               <PostCard
                 post={post}
                 isOpen
@@ -110,13 +119,10 @@ export function PostPage() {
                   refresh();
                 }}
               />
-              <h2 className="text-xl font-bold">Comments</h2>
-              <Comments postId={post.id} />
-              <CommentForm postId={post.id} />
-            </>
+            </Columns>
           )}
         </Loaded>
       )}
-    </div>
+    </>
   );
 }

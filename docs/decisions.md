@@ -23,6 +23,7 @@ makes it.
 | Text on a colour is always ink | It stays readable for everyone | No coloured text |
 | Quieter grey text only on white | On grey or a colour its contrast would be too low | |
 | On a phone the bar has five places, so study pages are behind Study and the rest behind More | More than five would be too small to tap | One more tap on a phone |
+| From 1200 pixels on, pages have a second column: the feed shows the ranking and what is coming up, a post its comments | Wide screens would otherwise be half empty, and stretched lines are hard to read | One more width to check |
 | Offset shadows only on flashcards | They make the main feature stand out | |
 | A page that chooses its own focus, such as a review with its question, wins over the general rule | The general rule puts the focus at the top of a new page | |
 | A button that is working keeps the keyboard focus and ignores presses | Switching it off would throw keyboard users back to the top of the page | A little more code in the button |
